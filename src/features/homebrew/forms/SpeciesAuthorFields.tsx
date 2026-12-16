@@ -17,10 +17,12 @@ export interface SpeciesDraft {
 
 export function SpeciesAuthorFields({
   draft,
+  savedTraits = [],
   onChange,
   onImportShorthand,
 }: {
   draft: SpeciesDraft;
+  savedTraits?: SpeciesTraitDetail[];
   onChange: (next: SpeciesDraft) => void;
   onImportShorthand?: (shorthand: string, ruleName?: string) => void;
 }) {
@@ -167,7 +169,23 @@ export function SpeciesAuthorFields({
       )}
       <SpeciesTraitEditor
         traits={draft.traitDetails}
-        onChange={(traitDetails) => onChange({ ...draft, traitDetails })}
+        savedTraits={savedTraits}
+        onChange={(traitDetails) => {
+          const existingNames = draft.traitsText
+            .split(',')
+            .map((s) => s.trim())
+            .filter(Boolean);
+          const addedNames = traitDetails
+            .map((t) => t.name.trim())
+            .filter(
+              (n) => n && !existingNames.some((e) => e.toLowerCase() === n.toLowerCase()),
+            );
+          const nextTraitsText =
+            addedNames.length > 0
+              ? [...existingNames, ...addedNames].join(', ')
+              : draft.traitsText;
+          onChange({ ...draft, traitsText: nextTraitsText, traitDetails });
+        }}
         onParseMarkdown={(trait) => setActiveTraitName(trait.name)}
       />
       <TraitMarkdownModal

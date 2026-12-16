@@ -9,6 +9,7 @@ export type HomebrewEntryKind =
   | 'item'
   | 'spell'
   | 'species'
+  | 'trait'
   | 'background'
   | 'class'
   | 'subclass';
@@ -186,6 +187,12 @@ export type HomebrewEntry =
       modifiers: Modifier[];
       resourceTemplates?: ResourceTemplate[];
       featuresByLevel?: LevelFeature[];
+    }
+  | {
+      id: string;
+      kind: 'trait';
+      name: string;
+      trait: SpeciesTraitDetail;
     };
 
 /**

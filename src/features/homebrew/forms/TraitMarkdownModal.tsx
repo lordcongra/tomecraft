@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ArrowRight, Check, FileText, Sparkles } from 'lucide-react';
 import { Badge, Button, DetailsDisclosure, Modal } from '@/components/ui';
+import { TraitImpactPreview } from '@/features/homebrew/forms/TraitImpactPreview';
 import {
   getTraitMetadataBadges,
   mergeTraitDetails,
@@ -145,6 +146,8 @@ export function TraitMarkdownModal({
                   </Badge>
                 ))}
             </div>
+
+            <TraitImpactPreview trait={parsed} defaultOpen />
 
             {parsed.description && (
               <DetailsDisclosure

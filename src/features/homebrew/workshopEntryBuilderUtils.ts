@@ -5,6 +5,7 @@ import type {
 } from '@/features/homebrew/forms/CharacterOptionAuthorFields';
 import type { GrantChoiceValue } from '@/features/homebrew/forms/GrantChoiceEditor';
 import type { ItemDraft, SpellDraft } from '@/features/homebrew/forms/SpellItemAuthorFields';
+import type { TraitDraft } from '@/features/homebrew/forms/TraitAuthorFields';
 import type {
   FeatCategory,
   HomebrewEntry,
@@ -14,6 +15,7 @@ import type {
 } from '@/types';
 
 export interface BuildHomebrewEntryInput {
+  existingId?: string;
   kind: HomebrewEntryKind;
   name: string;
   description: string;
@@ -23,6 +25,7 @@ export interface BuildHomebrewEntryInput {
   featCategory: FeatCategory;
   featGrants: GrantChoiceValue;
   speciesDraft: SpeciesDraft;
+  traitDraft?: TraitDraft;
   backgroundDraft: BackgroundDraft;
   classDraft: ClassDraft;
   parentClassId: string;
@@ -33,7 +36,7 @@ export function buildHomebrewEntry(input: BuildHomebrewEntryInput): HomebrewEntr
   const trimmedName = input.name.trim();
   if (!trimmedName) return null;
 
-  const id = `hb-${input.kind}-${Date.now().toString(36)}`;
+  const id = input.existingId ?? `hb-${input.kind}-${Date.now().toString(36)}`;
   const desc = input.description.trim();
 
   switch (input.kind) {
@@ -182,5 +185,35 @@ export function buildHomebrewEntry(input: BuildHomebrewEntryInput): HomebrewEntr
         modifiers: input.liveModifiers,
         featuresByLevel: input.subclassFeatures.length > 0 ? input.subclassFeatures : undefined,
       };
+    case 'trait': {
+      const td = input.traitDraft;
+      return {
+        id,
+        kind: 'trait',
+        name: trimmedName,
+        trait: {
+          id,
+          name: trimmedName,
+          category: td?.category ?? 'general',
+          description: desc || 'Custom homebrew trait.',
+          modifiers: input.liveModifiers,
+          ...(td?.actionEconomy ? { actionEconomy: td.actionEconomy } : {}),
+          ...(td?.traitTypeLabel.trim() ? { traitTypeLabel: td.traitTypeLabel.trim() } : {}),
+          ...(td?.repeatable ? { repeatable: true } : {}),
+          ...(td?.spellGrants && td.spellGrants.length > 0 ? { spellGrants: td.spellGrants } : {}),
+          ...(td?.choices && td.choices.length > 0 ? { choices: td.choices } : {}),
+          ...(td?.resource ? { resource: td.resource } : {}),
+          ...(td?.senses ? { senses: td.senses } : {}),
+          ...(td?.speeds ? { speeds: td.speeds } : {}),
+          ...(td?.creatureTypeOverride?.trim()
+            ? { creatureTypeOverride: td.creatureTypeOverride.trim() }
+            : {}),
+          ...(td?.subTraits && td.subTraits.length > 0 ? { subTraits: td.subTraits } : {}),
+          ...(td?.grantedSpells && td.grantedSpells.length > 0
+            ? { grantedSpells: td.grantedSpells }
+            : {}),
+        },
+      };
+    }
   }
 }

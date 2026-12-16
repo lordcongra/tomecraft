@@ -8,6 +8,7 @@ import type {
   Modifier,
   ResourceTemplate,
   SpeciesSubTrait,
+  SpeciesTraitDetail,
   Spell,
   TraitChoiceGrant,
   TraitResourceGrant,
@@ -102,6 +103,25 @@ export function createHomebrewPackSchema(deps: HomebrewPackSchemaDeps): z.ZodTyp
     speeds: TraitSpeedsSchema.optional(),
   });
 
+  const SpeciesTraitDetailSchema: z.ZodType<SpeciesTraitDetail> = z.object({
+    id: z.string().min(1),
+    name: z.string().min(1),
+    category: z.enum(['combat', 'exploration', 'roleplaying', 'general']),
+    description: z.string(),
+    modifiers: z.array(ModifierSchema),
+    subTraits: z.array(SpeciesSubTraitSchema).optional(),
+    actionEconomy: ActionEconomySchema.optional(),
+    grantedSpells: z.array(z.string()).optional(),
+    traitTypeLabel: z.string().optional(),
+    spellGrants: z.array(TraitSpellGrantSchema).optional(),
+    choices: z.array(TraitChoiceGrantSchema).optional(),
+    resource: TraitResourceGrantSchema.optional(),
+    creatureTypeOverride: z.string().optional(),
+    senses: TraitSensesSchema.optional(),
+    speeds: TraitSpeedsSchema.optional(),
+    repeatable: z.boolean().optional(),
+  });
+
   return z.object({
     id: z.string().min(1),
     name: z.string().min(1),
@@ -141,28 +161,7 @@ export function createHomebrewPackSchema(deps: HomebrewPackSchemaDeps): z.ZodTyp
           size: z.enum(['Small', 'Medium', 'Small or Medium']),
           darkvision: z.number().int().min(0).optional(),
           traits: z.array(z.string()),
-          traitDetails: z
-            .array(
-              z.object({
-                id: z.string().min(1),
-                name: z.string().min(1),
-                category: z.enum(['combat', 'exploration', 'roleplaying', 'general']),
-                description: z.string(),
-                modifiers: z.array(ModifierSchema),
-                subTraits: z.array(SpeciesSubTraitSchema).optional(),
-                actionEconomy: ActionEconomySchema.optional(),
-                grantedSpells: z.array(z.string()).optional(),
-                traitTypeLabel: z.string().optional(),
-                spellGrants: z.array(TraitSpellGrantSchema).optional(),
-                choices: z.array(TraitChoiceGrantSchema).optional(),
-                resource: TraitResourceGrantSchema.optional(),
-                creatureTypeOverride: z.string().optional(),
-                senses: TraitSensesSchema.optional(),
-                speeds: TraitSpeedsSchema.optional(),
-                repeatable: z.boolean().optional(),
-              }),
-            )
-            .optional(),
+          traitDetails: z.array(SpeciesTraitDetailSchema).optional(),
           description: z.string().optional(),
           modifiers: z.array(ModifierSchema),
         }),
@@ -202,6 +201,12 @@ export function createHomebrewPackSchema(deps: HomebrewPackSchemaDeps): z.ZodTyp
           modifiers: z.array(ModifierSchema),
           resourceTemplates: z.array(ResourceTemplateSchema).optional(),
           featuresByLevel: z.array(LevelFeatureSchema).optional(),
+        }),
+        z.object({
+          id: z.string().min(1),
+          kind: z.literal('trait'),
+          name: z.string().min(1),
+          trait: SpeciesTraitDetailSchema,
         }),
       ]),
     ),

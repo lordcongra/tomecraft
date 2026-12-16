@@ -1,12 +1,17 @@
 import { useMemo, useState } from 'react';
-import { ArrowRightLeft, Plus, Trash2 } from 'lucide-react';
+import { ArrowRightLeft, Copy, Pencil, Plus, Trash2 } from 'lucide-react';
 import { Badge, Button, Card } from '@/components/ui';
 import { Adapter2014Modal } from '@/features/homebrew/Adapter2014Modal';
 import { ModifierBuilder } from '@/features/homebrew/ModifierBuilder';
 import { PackJsonTransferCard } from '@/features/homebrew/PackJsonTransferCard';
 import { WorkshopEntryAuthor } from '@/features/homebrew/WorkshopEntryAuthor';
+import {
+  cloneEntryWithNewId,
+  extractEntryModifiers,
+  modifiersToShorthand,
+} from '@/features/homebrew/workshopEntryLoaderUtils';
 import { useHomebrewStore } from '@/store/useHomebrewStore';
-import type { HomebrewPack, Modifier } from '@/types';
+import type { HomebrewEntry, HomebrewPack, Modifier } from '@/types';
 import '@/features/homebrew/homebrew.css';
 
 export function HomebrewView() {
@@ -27,15 +32,16 @@ export function HomebrewView() {
   const [newPackAuthor, setNewPackAuthor] = useState('Dungeon Master');
   const [adapterOpen, setAdapterOpen] = useState(false);
   const [liveModifiers, setLiveModifiers] = useState<Modifier[]>([]);
+  const [entryToEdit, setEntryToEdit] = useState<{ entry: HomebrewEntry; nonce: number } | null>(
+    null,
+  );
   const [importedShorthand, setImportedShorthand] = useState<{
     text: string;
     name?: string;
     nonce: number;
   } | null>(null);
 
-  const handleCreatePack = () => {
-    const name = newPackName.trim();
-    if (!name) return;
+  const createPackWithName = (name: string) => {
     const now = new Date().toISOString();
     const pack: HomebrewPack = {
       id: `pack-${Date.now().toString(36)}`,
@@ -49,7 +55,33 @@ export function HomebrewView() {
     };
     upsertPack(pack);
     setActivePack(pack.id);
+  };
+
+  const handleCreatePack = () => {
+    const name = newPackName.trim();
+    if (!name) return;
+    createPackWithName(name);
     setNewPackName('');
+  };
+
+  const handleEnsureDefaultPack = () => {
+    createPackWithName(newPackName.trim() || 'My Homebrew Pack');
+    setNewPackName('');
+  };
+
+  const handleEditEntry = (entry: HomebrewEntry) => {
+    const nonce = Date.now();
+    setEntryToEdit({ entry, nonce });
+    setImportedShorthand({
+      text: modifiersToShorthand(extractEntryModifiers(entry)),
+      name: entry.name,
+      nonce,
+    });
+  };
+
+  const handleDuplicateEntry = (entry: HomebrewEntry) => {
+    if (!activePack) return;
+    addEntry(activePack.id, cloneEntryWithNewId(entry));
   };
 
   const handleAddFeatQuick = (name: string, description: string, modifiers: Modifier[]) => {
@@ -146,14 +178,35 @@ export function HomebrewView() {
                         <strong>{entry.name}</strong>
                         <Badge tone="primary">{entry.kind}</Badge>
                       </div>
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        onClick={() => removeEntry(activePack.id, entry.id)}
-                        aria-label={`Remove entry ${entry.name}`}
-                      >
-                        <Trash2 size={14} aria-hidden="true" />
-                      </Button>
+                      <div className="tc-homebrew__actions">
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => handleEditEntry(entry)}
+                          aria-label={`Edit entry ${entry.name}`}
+                          title="Edit entry"
+                        >
+                          <Pencil size={14} aria-hidden="true" />
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => handleDuplicateEntry(entry)}
+                          aria-label={`Duplicate entry ${entry.name}`}
+                          title="Duplicate entry"
+                        >
+                          <Copy size={14} aria-hidden="true" />
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => removeEntry(activePack.id, entry.id)}
+                          aria-label={`Remove entry ${entry.name}`}
+                          title="Remove entry"
+                        >
+                          <Trash2 size={14} aria-hidden="true" />
+                        </Button>
+                      </div>
                     </div>
                   ))
                 )}
@@ -165,6 +218,9 @@ export function HomebrewView() {
         <WorkshopEntryAuthor
           activePack={activePack}
           liveModifiers={liveModifiers}
+          entryToEdit={entryToEdit}
+          onCancelEdit={() => setEntryToEdit(null)}
+          onCreateDefaultPack={handleEnsureDefaultPack}
           onSaveEntry={addEntry}
           onImportShorthand={(text, ruleName) =>
             setImportedShorthand({ text, name: ruleName, nonce: Date.now() })

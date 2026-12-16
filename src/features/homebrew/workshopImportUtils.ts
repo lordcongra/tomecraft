@@ -7,6 +7,7 @@ export const WORKSHOP_CATEGORIES: ReadonlyArray<{ kind: HomebrewEntryKind; label
   { kind: 'feat', label: 'Feat' },
   { kind: 'item', label: 'Item' },
   { kind: 'species', label: 'Species' },
+  { kind: 'trait', label: 'Trait' },
   { kind: 'background', label: 'Background' },
   { kind: 'class', label: 'Class' },
   { kind: 'subclass', label: 'Subclass' },

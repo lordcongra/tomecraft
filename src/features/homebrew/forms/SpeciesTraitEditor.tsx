@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { FileText, Plus, Trash2 } from 'lucide-react';
 import { Badge, Button } from '@/components/ui';
+import { TraitImpactPreview } from '@/features/homebrew/forms/TraitImpactPreview';
 import { getTraitMetadataBadges } from '@/features/homebrew/workshopImportUtils';
 import type { ActionEconomy, SpeciesSubTrait, SpeciesTraitCategory, SpeciesTraitDetail } from '@/types';
 import { parseModifierRules } from '@/utils/modifierParser';
@@ -22,15 +23,22 @@ const ACTION_ECONOMY_OPTIONS: ReadonlyArray<{ value: ActionEconomy | ''; label: 
 
 export interface SpeciesTraitEditorProps {
   traits: SpeciesTraitDetail[];
+  savedTraits?: SpeciesTraitDetail[];
   onChange: (next: SpeciesTraitDetail[]) => void;
   onParseMarkdown?: (trait: SpeciesTraitDetail) => void;
 }
 
-export function SpeciesTraitEditor({ traits, onChange, onParseMarkdown }: SpeciesTraitEditorProps) {
+export function SpeciesTraitEditor({
+  traits,
+  savedTraits = [],
+  onChange,
+  onParseMarkdown,
+}: SpeciesTraitEditorProps) {
   const [newName, setNewName] = useState('');
   const [newCategory, setNewCategory] = useState<SpeciesTraitCategory>('combat');
   const [newDescription, setNewDescription] = useState('');
   const [newShorthand, setNewShorthand] = useState('');
+  const [selectedSavedTraitId, setSelectedSavedTraitId] = useState('');
 
   const handleAddTrait = () => {
     const trimmed = newName.trim();
@@ -51,6 +59,17 @@ export function SpeciesTraitEditor({ traits, onChange, onParseMarkdown }: Specie
     setNewName('');
     setNewDescription('');
     setNewShorthand('');
+  };
+
+  const handleAttachSavedTrait = () => {
+    const targetId = selectedSavedTraitId || savedTraits[0]?.id;
+    const found = savedTraits.find((t) => t.id === targetId);
+    if (!found) return;
+    const attached: SpeciesTraitDetail = {
+      ...found,
+      id: `trait-${Date.now().toString(36)}-${traits.length}`,
+    };
+    onChange([...traits, attached]);
   };
 
   const handleUpdateTrait = (id: string, patch: Partial<SpeciesTraitDetail>) => {
@@ -154,6 +173,28 @@ export function SpeciesTraitEditor({ traits, onChange, onParseMarkdown }: Specie
             <span>Add Trait</span>
           </Button>
         </div>
+
+        {savedTraits.length > 0 && (
+          <div className="tc-homebrew__actions" style={{ justifyContent: 'space-between' }}>
+            <select
+              aria-label="Attach saved trait"
+              className="tc-homebrew__select"
+              style={{ flex: 1 }}
+              value={selectedSavedTraitId || savedTraits[0]?.id || ''}
+              onChange={(e) => setSelectedSavedTraitId(e.target.value)}
+            >
+              {savedTraits.map((st) => (
+                <option key={st.id} value={st.id}>
+                  {st.name} ({st.category})
+                </option>
+              ))}
+            </select>
+            <Button size="sm" variant="secondary" onClick={handleAttachSavedTrait}>
+              <Plus size={14} aria-hidden="true" />
+              <span>Attach Saved Trait</span>
+            </Button>
+          </div>
+        )}
       </div>
 
       {TRAIT_CATEGORIES.map((cat) => {
@@ -259,6 +300,7 @@ export function SpeciesTraitEditor({ traits, onChange, onParseMarkdown }: Specie
                     {trait.modifiers.length} modifier(s) attached
                   </span>
                 )}
+                <TraitImpactPreview trait={trait} />
                 {(trait.subTraits ?? []).length > 0 && (
                   <div
                     className="tc-homebrew__stack"
