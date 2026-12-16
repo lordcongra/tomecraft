@@ -284,3 +284,73 @@
   align-items: center;
   gap: 4px;
 }
+
+
+/* Rest Modal */
+.tc-rest-modal {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.tc-rest-modal__tabs {
+  display: flex;
+  gap: 8px;
+}
+
+.tc-rest-modal__hp-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background-color: var(--row-odd);
+  border: 1px solid var(--border-subtle);
+}
+
+.tc-rest-modal__dice-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.tc-rest-modal__die-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  border-radius: 999px;
+  background-color: var(--row-even);
+  border: 1px solid var(--border-strong);
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+}
+
+.tc-rest-modal__die-remove {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: none;
+  border: none;
+  color: var(--text-muted);
+  cursor: pointer;
+  padding: 0;
+}
+
+.tc-rest-modal__die-remove:hover {
+  color: var(--semantic-danger);
+}
+
+.tc-rest-modal__summary {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.tc-rest-modal__summary-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}

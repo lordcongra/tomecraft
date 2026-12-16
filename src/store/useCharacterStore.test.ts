@@ -172,4 +172,30 @@ describe('useCharacterStore', () => {
     store.moveCharacterToFolder('char-1', null);
     expect(useCharacterStore.getState().characterFolders['char-1']).toBeUndefined();
   });
+
+  it('duplicates a character with a fresh ID, (Copy) name, folder, and pinned actions', () => {
+    const store = useCharacterStore.getState();
+    store.upsertCharacter(makeTestCharacter({ id: 'char-1', name: 'Lyra Vance' }));
+    const folderId = store.createFolder('Campaign')!;
+    store.moveCharacterToFolder('char-1', folderId);
+    store.togglePinnedAction('weapon:longsword');
+
+    const newId = store.duplicateCharacter('char-1');
+    expect(newId).toBeTruthy();
+    expect(newId).not.toBe('char-1');
+
+    const state = useCharacterStore.getState();
+    expect(state.characters).toHaveLength(2);
+    expect(state.activeCharacterId).toBe(newId);
+
+    const copy = state.characters.find((c) => c.id === newId)!;
+    expect(copy.name).toBe('Lyra Vance (Copy)');
+    expect(state.characterFolders[newId!]).toBe(folderId);
+    expect(state.pinnedActions[newId!]).toEqual(['weapon:longsword']);
+
+    // Mutating the copy does not mutate the original
+    store.applyDamage(10);
+    expect(useCharacterStore.getState().characters[0].hp.current).toBe(30);
+    expect(useCharacterStore.getState().characters[1].hp.current).toBe(25);
+  });
 });

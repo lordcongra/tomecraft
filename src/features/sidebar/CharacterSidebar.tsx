@@ -24,6 +24,7 @@ export function CharacterSidebar() {
   const characterFolders = useCharacterStore((s) => s.characterFolders);
   const setActiveCharacter = useCharacterStore((s) => s.setActiveCharacter);
   const upsertCharacter = useCharacterStore((s) => s.upsertCharacter);
+  const duplicateCharacter = useCharacterStore((s) => s.duplicateCharacter);
   const deleteCharacter = useCharacterStore((s) => s.deleteCharacter);
   const createFolder = useCharacterStore((s) => s.createFolder);
   const renameFolder = useCharacterStore((s) => s.renameFolder);
@@ -172,6 +173,7 @@ export function CharacterSidebar() {
             onDeleteFolder={deleteFolder}
             onSelectCharacter={setActiveCharacter}
             onMoveCharacter={moveCharacterToFolder}
+            onDuplicateCharacter={duplicateCharacter}
             onDeleteCharacter={deleteCharacter}
           />
         ))}
@@ -190,6 +192,7 @@ export function CharacterSidebar() {
             canDelete={canDeleteCharacter}
             onSelect={setActiveCharacter}
             onMove={moveCharacterToFolder}
+            onDuplicate={duplicateCharacter}
             onDelete={deleteCharacter}
           />
         ))}

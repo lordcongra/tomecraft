@@ -1,4 +1,3 @@
-import { z } from 'zod';
 import { create } from 'zustand';
 import { createJSONStorage, devtools, persist } from 'zustand/middleware';
 import type { Character, ExhaustionLevel, RestType, SpellSlotPool } from '@/types';
@@ -6,30 +5,18 @@ import {
   adjustResourcePool,
   adjustSpellSlotLevel,
   assignCharacterFolder,
+  CharacterPersistedSchema,
   computeDamageOutcome,
   createSafeStorage,
+  duplicateCharacterInState,
   removeCharacterFromState,
   removeFolderFromState,
   toggleConditionInList,
   toggleItemAttunement,
   upsertCharacterInList,
 } from '@/store/characterStoreHelpers';
-import { CharacterSchema, deserializeCharacter, serializeCharacter } from '@/utils/exportImport';
+import { deserializeCharacter, serializeCharacter } from '@/utils/exportImport';
 import { applyRest, type RestOptions, type RestSummary } from '@/utils/restEngine';
-
-const CharacterFolderSchema = z.object({
-  id: z.string(),
-  name: z.string(),
-  collapsed: z.boolean(),
-});
-
-const CharacterPersistedSchema = z.object({
-  characters: z.array(CharacterSchema),
-  activeCharacterId: z.string().nullable(),
-  pinnedActions: z.record(z.string(), z.array(z.string())),
-  folders: z.array(CharacterFolderSchema).default([]),
-  characterFolders: z.record(z.string(), z.string()).default({}),
-});
 
 export interface CharacterFolder {
   id: string;
@@ -54,6 +41,7 @@ export interface CharacterStoreState {
 
   setActiveCharacter: (id: string | null) => void;
   upsertCharacter: (character: Character) => void;
+  duplicateCharacter: (id: string) => string | null;
   deleteCharacter: (id: string) => void;
   createFolder: (name: string) => string | null;
   renameFolder: (folderId: string, name: string) => void;
@@ -116,6 +104,15 @@ export const useCharacterStore = create<CharacterStoreState>()(
             false,
             'character/upsert',
           ),
+
+        duplicateCharacter: (id) => {
+          const s = get();
+          const next = duplicateCharacterInState(s.characters, s.pinnedActions, s.characterFolders, id);
+          if (!next) return null;
+          const { newId, ...rest } = next;
+          set(rest, false, 'character/duplicate');
+          return newId;
+        },
 
         deleteCharacter: (id) =>
           set(

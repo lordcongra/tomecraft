@@ -69,6 +69,7 @@ export interface CatalogFeat extends CatalogMeta {
   name: string;
   category: FeatCategory;
   description: string;
+  actionEconomy?: import('@/types').ActionEconomy;
   modifiers: Modifier[];
   spellGrants?: TraitSpellGrant[];
   choices?: TraitChoiceGrant[];

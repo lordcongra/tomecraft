@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import {
-  Campfire,
   Heart,
   Moon,
   Shield,
@@ -10,7 +9,7 @@ import {
 import { Badge, Button, Card, NumberSpinner } from '@/components/ui';
 import { SRD_CONDITIONS } from '@/data/srdConditions';
 import { useCharacterStore } from '@/store/useCharacterStore';
-import type { ExhaustionLevel } from '@/types';
+import type { ExhaustionLevel, RestType } from '@/types';
 import '@/features/play/play.css';
 
 export interface VitalsBarProps {
@@ -20,6 +19,7 @@ export interface VitalsBarProps {
   exhaustion: ExhaustionLevel;
   conditions: string[];
   heroicInspiration: boolean;
+  onOpenRest?: (restType: RestType) => void;
 }
 
 export function VitalsBar({
@@ -29,6 +29,7 @@ export function VitalsBar({
   exhaustion,
   conditions,
   heroicInspiration,
+  onOpenRest,
 }: VitalsBarProps) {
   const applyDamage = useCharacterStore((s) => s.applyDamage);
   const healHp = useCharacterStore((s) => s.healHp);
@@ -62,11 +63,15 @@ export function VitalsBar({
             <Sparkles size={14} aria-hidden="true" />
             <span>Heroic Inspiration</span>
           </Button>
-          <Button size="sm" onClick={() => takeRest('short')}>
+          <Button size="sm" onClick={() => (onOpenRest ? onOpenRest('short') : takeRest('short'))}>
             <Sun size={14} aria-hidden="true" />
             <span>Short Rest</span>
           </Button>
-          <Button size="sm" variant="secondary" onClick={() => takeRest('long')}>
+          <Button
+            size="sm"
+            variant="secondary"
+            onClick={() => (onOpenRest ? onOpenRest('long') : takeRest('long'))}
+          >
             <Moon size={14} aria-hidden="true" />
             <span>Long Rest</span>
           </Button>
@@ -144,8 +149,8 @@ export function VitalsBar({
 
           {lastRestSummary && (
             <Badge tone="success">
-              Last {lastRestSummary.restType} rest: +{lastRestSummary.hpRestored} HP,{' '}
-              {lastRestSummary.resourcesRestored.length} pools reset
+              Last {lastRestSummary.restType} rest: +{lastRestSummary.hpRecovered} HP,{' '}
+              {lastRestSummary.resetResources.length} pools reset
             </Badge>
           )}
         </div>

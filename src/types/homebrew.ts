@@ -19,6 +19,7 @@ export interface LevelFeature {
   level: number;
   name: string;
   description: string;
+  actionEconomy?: ActionEconomy;
   spellGrants?: TraitSpellGrant[];
   choices?: TraitChoiceGrant[];
 }

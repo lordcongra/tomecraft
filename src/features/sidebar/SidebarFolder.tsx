@@ -3,6 +3,7 @@ import {
   Check,
   ChevronDown,
   ChevronRight,
+  Copy,
   Folder,
   FolderOpen,
   Pencil,
@@ -20,6 +21,7 @@ export interface SidebarCharacterRowProps {
   canDelete: boolean;
   onSelect: (id: string) => void;
   onMove: (characterId: string, folderId: string | null) => void;
+  onDuplicate: (id: string) => void;
   onDelete: (id: string) => void;
 }
 
@@ -31,6 +33,7 @@ export function SidebarCharacterRow({
   canDelete,
   onSelect,
   onMove,
+  onDuplicate,
   onDelete,
 }: SidebarCharacterRowProps) {
   const totalLevel = character.classes.reduce((sum, cls) => sum + cls.level, 0);
@@ -72,6 +75,17 @@ export function SidebarCharacterRow({
           size="sm"
           variant="ghost"
           className="tc-sidebar__icon-btn"
+          aria-label={`Duplicate ${character.name}`}
+          title={`Duplicate ${character.name}`}
+          onClick={() => onDuplicate(character.id)}
+        >
+          <Copy size={13} aria-hidden="true" />
+        </Button>
+
+        <Button
+          size="sm"
+          variant="ghost"
+          className="tc-sidebar__icon-btn"
           disabled={!canDelete}
           aria-label={`Delete ${character.name}`}
           title={canDelete ? `Delete ${character.name}` : 'At least one character is required'}
@@ -95,6 +109,7 @@ export interface SidebarFolderProps {
   onDeleteFolder: (folderId: string) => void;
   onSelectCharacter: (id: string) => void;
   onMoveCharacter: (characterId: string, folderId: string | null) => void;
+  onDuplicateCharacter: (id: string) => void;
   onDeleteCharacter: (id: string) => void;
 }
 
@@ -109,6 +124,7 @@ export function SidebarFolder({
   onDeleteFolder,
   onSelectCharacter,
   onMoveCharacter,
+  onDuplicateCharacter,
   onDeleteCharacter,
 }: SidebarFolderProps) {
   const [isRenaming, setIsRenaming] = useState(false);
@@ -222,6 +238,7 @@ export function SidebarFolder({
                 canDelete={canDeleteCharacter}
                 onSelect={onSelectCharacter}
                 onMove={onMoveCharacter}
+                onDuplicate={onDuplicateCharacter}
                 onDelete={onDeleteCharacter}
               />
             ))

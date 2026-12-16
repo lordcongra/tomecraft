@@ -23,8 +23,12 @@ export interface RestSummary {
   clearedConditions: string[];
 }
 
-function defaultHitDieAverage(hitDie: 6 | 8 | 10 | 12): number {
+export function getDefaultHitDieAverage(hitDie: 6 | 8 | 10 | 12): number {
   return hitDie / 2 + 1;
+}
+
+export function computeHitDieHeal(roll: number, conMod: number): number {
+  return Math.max(1, roll + conMod);
 }
 
 /**
@@ -66,8 +70,8 @@ export function applyRest(
 
       const providedRolls = options.hitDieRolls?.[cls.classId] ?? [];
       for (let i = 0; i < toSpend; i += 1) {
-        const roll = providedRolls[i] ?? defaultHitDieAverage(cls.hitDie);
-        const healed = Math.max(1, roll + conMod);
+        const roll = providedRolls[i] ?? getDefaultHitDieAverage(cls.hitDie);
+        const healed = computeHitDieHeal(roll, conMod);
         hpCurrent = Math.min(character.hp.max, hpCurrent + healed);
       }
 

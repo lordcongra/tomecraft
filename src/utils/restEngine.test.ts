@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Character } from '@/types';
-import { applyRest } from '@/utils/restEngine';
+import { applyRest, computeHitDieHeal, getDefaultHitDieAverage } from '@/utils/restEngine';
 
 function makeRestingCharacter(): Character {
   return {
@@ -74,5 +74,12 @@ describe('applyRest', () => {
     expect(character.resources[1].current).toBe(1);
     expect(character.resources[2].current).toBe(1); // manual untouched
     expect(character.spellSlots.every((s) => s.current === s.max)).toBe(true);
+  });
+
+  it('computes Hit Die averages and enforces minimum 1 HP heal per die', () => {
+    expect(getDefaultHitDieAverage(6)).toBe(4);
+    expect(getDefaultHitDieAverage(10)).toBe(6);
+    expect(computeHitDieHeal(1, -3)).toBe(1);
+    expect(computeHitDieHeal(6, 2)).toBe(8);
   });
 });

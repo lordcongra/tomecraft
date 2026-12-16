@@ -1,24 +1,29 @@
 import { useMemo, useState } from 'react';
-import { Dices, Info, Pin, Printer } from 'lucide-react';
+import { Dices, Pin, Printer } from 'lucide-react';
 import { Badge, Button, Card, DetailsDisclosure, StatChip } from '@/components/ui';
 import { ConcentrationPrompt } from '@/features/inspector/ConcentrationPrompt';
 import { StatBreakdownModal } from '@/features/inspector/StatBreakdownModal';
+import { ActionTraitRow } from '@/features/play/ActionTraitRow';
 import { CharacterPrintModal } from '@/features/play/CharacterPrintModal';
 import { ConditionalToggles } from '@/features/play/ConditionalToggles';
-import { PlayTraitsCard } from '@/features/play/PlayTraitsCard';
+import { resolvePlayEconomyActions } from '@/features/play/playActionUtils';
+import { PlayPassiveTab } from '@/features/play/PlayPassiveTab';
 import { ResourceTracker } from '@/features/play/ResourceTracker';
+import { RestModal } from '@/features/play/RestModal';
 import { VitalsBar } from '@/features/play/VitalsBar';
 import { WeaponRow } from '@/features/play/WeaponRow';
 import { useCharacterStore } from '@/store/useCharacterStore';
 import { useDiceStore } from '@/store/useDiceStore';
 import { useHomebrewStore } from '@/store/useHomebrewStore';
 import { useUiStore } from '@/store/useUiStore';
+import type { RestType } from '@/types';
 import {
   resolveClassCatalog,
+  resolveFeatCatalog,
   resolveSpeciesCatalog,
   resolveSubclassCatalog,
 } from '@/utils/catalogResolver';
-import { ABILITY_KEYS, resolveCharacterStats, SKILL_ABILITY_MAP } from '@/utils/statResolver';
+import { resolveCharacterStats } from '@/utils/statResolver';
 import '@/features/play/play.css';
 
 type EconomyTab = 'action' | 'bonus-action' | 'reaction' | 'passive';
@@ -47,6 +52,7 @@ export function PlayView() {
 
   const [economyTab, setEconomyTab] = useState<EconomyTab>('action');
   const [isPrintOpen, setIsPrintOpen] = useState(false);
+  const [restModalType, setRestModalType] = useState<RestType | null>(null);
 
   const character = useMemo(
     () => characters.find((c) => c.id === activeCharacterId) ?? null,
@@ -56,6 +62,7 @@ export function PlayView() {
   const speciesCatalog = useMemo(() => resolveSpeciesCatalog(packs), [packs]);
   const classCatalog = useMemo(() => resolveClassCatalog(packs), [packs]);
   const subclassCatalog = useMemo(() => resolveSubclassCatalog(packs), [packs]);
+  const featCatalog = useMemo(() => resolveFeatCatalog(packs), [packs]);
 
   const matchedSpecies = useMemo(
     () =>
@@ -68,6 +75,21 @@ export function PlayView() {
   const stats = useMemo(
     () => (character ? resolveCharacterStats(character) : null),
     [character],
+  );
+
+  const economyActions = useMemo(
+    () =>
+      character && stats
+        ? resolvePlayEconomyActions(
+            character,
+            stats,
+            matchedSpecies,
+            classCatalog,
+            subclassCatalog,
+            featCatalog,
+          )
+        : [],
+    [character, stats, matchedSpecies, classCatalog, subclassCatalog, featCatalog],
   );
 
   if (!character || !stats) {
@@ -91,6 +113,8 @@ export function PlayView() {
     .join(' / ');
 
   const pinnedWeapons = weapons.filter((w) => pinnedIds.includes(`weapon:${w.id}`));
+  const pinnedEconomyActions = economyActions.filter((a) => pinnedIds.includes(a.id));
+  const tabEconomyActions = economyActions.filter((a) => a.economy === economyTab);
 
   const activeBreakdown = inspectedTarget ? (stats.breakdowns[inspectedTarget] ?? null) : null;
 
@@ -137,7 +161,7 @@ export function PlayView() {
         </div>
       </header>
 
-      {pinnedWeapons.length > 0 && (
+      {(pinnedWeapons.length > 0 || pinnedEconomyActions.length > 0) && (
         <section className="tc-pinned-bar" aria-label="Pinned Quick-Bar">
           <span className="tc-pinned-bar__label">
             <Pin size={13} aria-hidden="true" />
@@ -161,6 +185,32 @@ export function PlayView() {
               </span>
             </Button>
           ))}
+          {pinnedEconomyActions.map((action) => {
+            const firstDice = action.diceTriggers[0];
+            const firstDc = action.dcTriggers[0];
+            return (
+              <Button
+                key={action.id}
+                size="sm"
+                variant="secondary"
+                onClick={() => {
+                  if (firstDice) {
+                    roll(firstDice.formula, firstDice.label);
+                  } else if (firstDc) {
+                    roll('1d20', `${action.name} (${firstDc.label})`);
+                  } else {
+                    setEconomyTab(action.economy);
+                  }
+                }}
+              >
+                <Dices size={13} aria-hidden="true" />
+                <span>
+                  {action.name}
+                  {firstDice ? ` (${firstDice.formula})` : firstDc ? ` (${firstDc.label})` : ''}
+                </span>
+              </Button>
+            );
+          })}
         </section>
       )}
 
@@ -171,6 +221,7 @@ export function PlayView() {
         exhaustion={character.exhaustion}
         conditions={character.conditions}
         heroicInspiration={character.heroicInspiration}
+        onOpenRest={(type) => setRestModalType(type)}
       />
 
       <ConditionalToggles
@@ -219,12 +270,33 @@ export function PlayView() {
           </Card>
 
           <ResourceTracker resources={character.resources} spellSlots={character.spellSlots} />
+
+          {tabEconomyActions.length > 0 && (
+            <Card title="Action Traits & Features">
+              <div className="tc-weapon-list">
+                {tabEconomyActions.map((action) => (
+                  <ActionTraitRow
+                    key={action.id}
+                    action={action}
+                    isPinned={pinnedIds.includes(action.id)}
+                  />
+                ))}
+              </div>
+            </Card>
+          )}
         </div>
       )}
 
       {(economyTab === 'bonus-action' || economyTab === 'reaction') && (
         <Card title={economyTab === 'bonus-action' ? 'Bonus Actions' : 'Reactions'}>
           <div className="tc-weapon-list">
+            {tabEconomyActions.map((action) => (
+              <ActionTraitRow
+                key={action.id}
+                action={action}
+                isPinned={pinnedIds.includes(action.id)}
+              />
+            ))}
             {character.spells
               .filter((spell) => spell.prepared && spell.castingTime === economyTab)
               .map((spell) => (
@@ -246,9 +318,10 @@ export function PlayView() {
                   </DetailsDisclosure>
                 </div>
               ))}
-            {character.spells.filter((s) => s.prepared && s.castingTime === economyTab).length === 0 && (
+            {tabEconomyActions.length === 0 &&
+              character.spells.filter((s) => s.prepared && s.castingTime === economyTab).length === 0 && (
               <p className="tc-play-identity__sub">
-                No prepared {economyTab === 'bonus-action' ? 'bonus action' : 'reaction'} spells.
+                No prepared {economyTab === 'bonus-action' ? 'bonus action' : 'reaction'} spells or features.
               </p>
             )}
           </div>
@@ -256,76 +329,13 @@ export function PlayView() {
       )}
 
       {economyTab === 'passive' && (
-        <div className="tc-play-grid">
-          <Card title="Saving Throws">
-            <div className="tc-passive-grid">
-              {ABILITY_KEYS.map((key) => {
-                const mod = stats.saves[key];
-                return (
-                  <div key={key} className="tc-passive-row">
-                    <span className="tc-passive-row__name">{key.toUpperCase()} Save</span>
-                    <div className="tc-passive-row__actions">
-                      <Button
-                        size="sm"
-                        onClick={() => roll(`1d20${mod >= 0 ? '+' : ''}${mod}`, `${key.toUpperCase()} Save`)}
-                      >
-                        {formatSigned(mod)}
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        onClick={() => inspectStat(`save.${key}`)}
-                        aria-label={`Inspect ${key.toUpperCase()} save`}
-                      >
-                        <Info size={13} aria-hidden="true" />
-                      </Button>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </Card>
-
-          <Card title="Skills">
-            <div className="tc-passive-grid">
-              {Object.keys(SKILL_ABILITY_MAP).map((skill) => {
-                const mod = stats.skills[skill] ?? 0;
-                const label = skill
-                  .split('-')
-                  .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
-                  .join(' ');
-                return (
-                  <div key={skill} className="tc-passive-row">
-                    <span className="tc-passive-row__name">{label}</span>
-                    <div className="tc-passive-row__actions">
-                      <Button
-                        size="sm"
-                        onClick={() => roll(`1d20${mod >= 0 ? '+' : ''}${mod}`, `${label} Check`)}
-                      >
-                        {formatSigned(mod)}
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        onClick={() => inspectStat(`skill.${skill}`)}
-                        aria-label={`Inspect ${label} skill`}
-                      >
-                        <Info size={13} aria-hidden="true" />
-                      </Button>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </Card>
-
-          <PlayTraitsCard
-            character={character}
-            matchedSpecies={matchedSpecies}
-            classCatalog={classCatalog}
-            subclassCatalog={subclassCatalog}
-          />
-        </div>
+        <PlayPassiveTab
+          character={character}
+          stats={stats}
+          matchedSpecies={matchedSpecies}
+          classCatalog={classCatalog}
+          subclassCatalog={subclassCatalog}
+        />
       )}
 
       <StatBreakdownModal
@@ -347,6 +357,14 @@ export function PlayView() {
       <ConcentrationPrompt
         spellName={character.concentratingOn}
         conSaveBonus={stats.saves.con}
+      />
+
+      <RestModal
+        open={restModalType !== null}
+        initialRestType={restModalType ?? 'short'}
+        character={character}
+        conMod={stats.abilities.con.modifier}
+        onClose={() => setRestModalType(null)}
       />
     </div>
   );

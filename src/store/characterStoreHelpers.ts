@@ -1,7 +1,22 @@
-import type { z } from 'zod';
+import { z } from 'zod';
 import type { StateStorage } from 'zustand/middleware';
 import type { Character, SpellSlotPool } from '@/types';
 import type { CharacterFolder } from '@/store/useCharacterStore';
+import { CharacterSchema } from '@/utils/exportImport';
+
+const CharacterFolderSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  collapsed: z.boolean(),
+});
+
+export const CharacterPersistedSchema = z.object({
+  characters: z.array(CharacterSchema),
+  activeCharacterId: z.string().nullable(),
+  pinnedActions: z.record(z.string(), z.array(z.string())),
+  folders: z.array(CharacterFolderSchema).default([]),
+  characterFolders: z.record(z.string(), z.string()).default({}),
+});
 
 export function createSafeStorage<T>(key: string, schema: z.ZodType<T>): StateStorage {
   return {
@@ -155,5 +170,50 @@ export function upsertCharacterInList(
   return {
     characters: nextCharacters,
     activeCharacterId: activeCharacterId ?? character.id,
+  };
+}
+
+export function duplicateCharacterInState(
+  characters: Character[],
+  pinnedActions: Record<string, string[]>,
+  characterFolders: Record<string, string>,
+  sourceId: string,
+): {
+  newId: string;
+  characters: Character[];
+  activeCharacterId: string;
+  pinnedActions: Record<string, string[]>;
+  characterFolders: Record<string, string>;
+} | null {
+  const source = characters.find((c) => c.id === sourceId);
+  if (!source) return null;
+
+  const newId = `char-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+  const baseName = source.name.trim() || 'Unnamed';
+  const cloned: Character = {
+    ...(typeof structuredClone === 'function'
+      ? structuredClone(source)
+      : (JSON.parse(JSON.stringify(source)) as Character)),
+    id: newId,
+    name: `${baseName} (Copy)`,
+    updatedAt: new Date().toISOString(),
+  };
+
+  const nextPinned = { ...pinnedActions };
+  if (pinnedActions[sourceId]) {
+    nextPinned[newId] = [...pinnedActions[sourceId]];
+  }
+
+  const nextFolders = { ...characterFolders };
+  if (characterFolders[sourceId]) {
+    nextFolders[newId] = characterFolders[sourceId];
+  }
+
+  return {
+    newId,
+    characters: [...characters, cloned],
+    activeCharacterId: newId,
+    pinnedActions: nextPinned,
+    characterFolders: nextFolders,
   };
 }
