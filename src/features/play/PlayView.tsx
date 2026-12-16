@@ -1,9 +1,11 @@
 import { useMemo, useState } from 'react';
-import { Dices, Info, Pin } from 'lucide-react';
+import { Dices, Info, Pin, Printer } from 'lucide-react';
 import { Badge, Button, Card, DetailsDisclosure, StatChip } from '@/components/ui';
 import { ConcentrationPrompt } from '@/features/inspector/ConcentrationPrompt';
 import { StatBreakdownModal } from '@/features/inspector/StatBreakdownModal';
+import { CharacterPrintModal } from '@/features/play/CharacterPrintModal';
 import { ConditionalToggles } from '@/features/play/ConditionalToggles';
+import { PlayTraitsCard } from '@/features/play/PlayTraitsCard';
 import { ResourceTracker } from '@/features/play/ResourceTracker';
 import { VitalsBar } from '@/features/play/VitalsBar';
 import { WeaponRow } from '@/features/play/WeaponRow';
@@ -44,6 +46,7 @@ export function PlayView() {
   const packs = useHomebrewStore((s) => s.packs);
 
   const [economyTab, setEconomyTab] = useState<EconomyTab>('action');
+  const [isPrintOpen, setIsPrintOpen] = useState(false);
 
   const character = useMemo(
     () => characters.find((c) => c.id === activeCharacterId) ?? null,
@@ -127,6 +130,10 @@ export function PlayView() {
             value={stats.spellSaveDc}
             onInspect={() => inspectStat('spellSaveDc')}
           />
+          <Button size="sm" onClick={() => setIsPrintOpen(true)}>
+            <Printer size={14} aria-hidden="true" />
+            <span>Print Sheet</span>
+          </Button>
         </div>
       </header>
 
@@ -312,66 +319,12 @@ export function PlayView() {
             </div>
           </Card>
 
-          <Card title="Species & Class Traits">
-            <div className="tc-weapon-list">
-              {matchedSpecies && (
-                <DetailsDisclosure
-                  label={matchedSpecies.name}
-                  summary={`${matchedSpecies.size} • ${matchedSpecies.speed} ft.`}
-                  badge={<Badge>Species</Badge>}
-                >
-                  <p>{matchedSpecies.description}</p>
-                  {matchedSpecies.traitDetails?.map((trait) => (
-                    <DetailsDisclosure
-                      key={trait.id}
-                      label={trait.name}
-                      badge={<Badge>{trait.category}</Badge>}
-                    >
-                      <p>{trait.description}</p>
-                      {trait.subTraits?.map((sub) => (
-                        <DetailsDisclosure key={sub.id} label={sub.name}>
-                          <p>{sub.description}</p>
-                        </DetailsDisclosure>
-                      ))}
-                    </DetailsDisclosure>
-                  ))}
-                </DetailsDisclosure>
-              )}
-
-              {character.classes.map((cls) => {
-                const matchedClass = classCatalog.find((c) => c.id === cls.classId) ?? null;
-                const matchedSub =
-                  subclassCatalog.find(
-                    (s) => s.parentClassId === cls.classId && s.id === cls.subclassId,
-                  ) ?? null;
-                const unlockedFeatures =
-                  matchedClass?.featuresByLevel?.filter((f) => f.level <= cls.level) ?? [];
-                return (
-                  <DetailsDisclosure
-                    key={cls.classId}
-                    label={`${cls.className} ${cls.level}`}
-                    summary={cls.subclassName}
-                    badge={<Badge tone="primary">d{cls.hitDie}</Badge>}
-                  >
-                    {unlockedFeatures.map((feat) => (
-                      <DetailsDisclosure
-                        key={`${feat.level}-${feat.name}`}
-                        label={feat.name}
-                        badge={<Badge>Lv {feat.level}</Badge>}
-                      >
-                        <p>{feat.description}</p>
-                      </DetailsDisclosure>
-                    ))}
-                    {matchedSub && (
-                      <DetailsDisclosure label={matchedSub.name} badge={<Badge tone="primary">Subclass</Badge>}>
-                        <p>{matchedSub.description}</p>
-                      </DetailsDisclosure>
-                    )}
-                  </DetailsDisclosure>
-                );
-              })}
-            </div>
-          </Card>
+          <PlayTraitsCard
+            character={character}
+            matchedSpecies={matchedSpecies}
+            classCatalog={classCatalog}
+            subclassCatalog={subclassCatalog}
+          />
         </div>
       )}
 
@@ -379,6 +332,16 @@ export function PlayView() {
         open={Boolean(activeBreakdown)}
         breakdown={activeBreakdown}
         onClose={() => inspectStat(null)}
+      />
+
+      <CharacterPrintModal
+        open={isPrintOpen}
+        onClose={() => setIsPrintOpen(false)}
+        character={character}
+        stats={stats}
+        species={matchedSpecies ?? undefined}
+        classes={classCatalog}
+        subclasses={subclassCatalog}
       />
 
       <ConcentrationPrompt
