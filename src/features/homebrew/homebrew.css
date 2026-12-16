@@ -109,3 +109,13 @@
   flex-wrap: wrap;
   gap: 6px;
 }
+
+.tc-homebrew__field-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 10px;
+}
+
+.tc-homebrew__file-input {
+  display: none;
+}

@@ -1,11 +1,11 @@
 import { useMemo, useRef, useState, type ChangeEvent } from 'react';
-import { Backpack, Plus, Shield, Sparkles, Trash2, Upload } from 'lucide-react';
+import { Hammer, Plus, Shield, Sparkles, Trash2, Upload } from 'lucide-react';
 import { Badge, Button, Card, MediaImage, NumberSpinner, StatChip } from '@/components/ui';
-import { SRD_EQUIPMENT, SRD_WEAPON_MASTERIES } from '@/data';
 import { useCharacterStore } from '@/store/useCharacterStore';
-import type { Item, ItemKind, WeaponMastery } from '@/types';
+import { useHomebrewStore } from '@/store/useHomebrewStore';
+import { useUiStore } from '@/store/useUiStore';
+import { resolveItemCatalog } from '@/utils/catalogResolver';
 import { deleteMediaAsset, saveMediaAsset } from '@/utils/mediaStorage';
-import { parseModifierRules } from '@/utils/modifierParser';
 import { resolveCharacterStats } from '@/utils/statResolver';
 import '@/features/inventory/inventory.css';
 
@@ -38,27 +38,21 @@ export function InventoryView() {
   const upsertCharacter = useCharacterStore((s) => s.upsertCharacter);
   const toggleEquipItem = useCharacterStore((s) => s.toggleEquipItem);
   const toggleAttuneItem = useCharacterStore((s) => s.toggleAttuneItem);
+  const packs = useHomebrewStore((s) => s.packs);
+  const setActiveView = useUiStore((s) => s.setActiveView);
 
   const character = useMemo(
     () => characters.find((c) => c.id === activeCharacterId) ?? null,
     [characters, activeCharacterId],
   );
   const stats = useMemo(() => (character ? resolveCharacterStats(character) : null), [character]);
+  const catalogItems = useMemo(() => resolveItemCatalog(packs), [packs]);
 
   const [artMap, setArtMap] = useState<Record<string, string>>(() => readItemArtMap());
   const [uploadItemId, setUploadItemId] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
-  const [srdItemId, setSrdItemId] = useState(SRD_EQUIPMENT[0]?.id ?? '');
-  const [itemName, setItemName] = useState('');
-  const [itemKind, setItemKind] = useState<ItemKind>('wondrous');
-  const [itemWeight, setItemWeight] = useState(1);
-  const [itemAc, setItemAc] = useState(0);
-  const [itemDamage, setItemDamage] = useState('');
-  const [itemMastery, setItemMastery] = useState<WeaponMastery | ''>('');
-  const [itemAttune, setItemAttune] = useState(false);
-  const [itemModifiers, setItemModifiers] = useState('');
-  const [itemNotes, setItemNotes] = useState('');
+  const [selectedItemId, setSelectedItemId] = useState(() => catalogItems[0]?.id ?? '');
 
   if (!character || !stats) {
     return (
@@ -71,44 +65,15 @@ export function InventoryView() {
   const totalWeight = character.inventory.reduce((sum, item) => sum + item.weightLb * item.quantity, 0);
   const attunedCount = character.inventory.filter((item) => item.attuned).length;
 
-  const handleAddSrdItem = () => {
-    const template = SRD_EQUIPMENT.find((i) => i.id === srdItemId);
+  const handleAddCatalogItem = () => {
+    const template = catalogItems.find((i) => i.id === selectedItemId) ?? catalogItems[0];
     if (!template) return;
-    const itemId = `${template.id}-${Date.now().toString(36)}`;
+    const { source: _source, packId: _packId, packName: _packName, ...item } = template;
+    const itemId = `${item.id}-${Date.now().toString(36)}`;
     upsertCharacter({
       ...character,
-      inventory: [...character.inventory, { ...template, id: itemId }],
+      inventory: [...character.inventory, { ...item, id: itemId }],
     });
-  };
-
-  const handleCreateCustomItem = () => {
-    const name = itemName.trim();
-    if (!name) return;
-    const id = `item-${Date.now().toString(36)}`;
-    const parsed = itemModifiers.trim()
-      ? parseModifierRules(itemModifiers, { sourceId: id, sourceLabel: name })
-      : { modifiers: [] };
-    const newItem: Item = {
-      id,
-      name,
-      kind: itemKind,
-      quantity: 1,
-      weightLb: Math.max(0, itemWeight),
-      equipped: false,
-      requiresAttunement: itemAttune,
-      attuned: false,
-      weaponMastery: itemKind === 'weapon' && itemMastery ? itemMastery : undefined,
-      damageDice: itemKind === 'weapon' && itemDamage.trim() ? itemDamage.trim() : undefined,
-      armorClassBase: (itemKind === 'armor' || itemKind === 'shield') && itemAc > 0 ? itemAc : undefined,
-      modifiers: parsed.modifiers,
-      notes: itemNotes.trim() || undefined,
-    };
-    upsertCharacter({ ...character, inventory: [...character.inventory, newItem] });
-    setItemName('');
-    setItemAc(0);
-    setItemDamage('');
-    setItemModifiers('');
-    setItemNotes('');
   };
 
   const handleRemoveItem = async (itemId: string) => {
@@ -164,21 +129,21 @@ export function InventoryView() {
         <div className="tc-inventory__stack">
           <div className="tc-inventory__actions">
             <select
-              aria-label="SRD equipment to add"
+              aria-label="Catalog equipment to add"
               className="tc-inventory__select"
               style={{ flex: 1 }}
-              value={srdItemId}
-              onChange={(e) => setSrdItemId(e.target.value)}
+              value={selectedItemId}
+              onChange={(e) => setSelectedItemId(e.target.value)}
             >
-              {SRD_EQUIPMENT.map((item) => (
+              {catalogItems.map((item) => (
                 <option key={item.id} value={item.id}>
-                  {item.name} ({item.kind})
+                  {item.name} ({item.kind} • {item.source === 'homebrew' ? `Homebrew: ${item.packName ?? 'Pack'}` : 'SRD'})
                 </option>
               ))}
             </select>
-            <Button size="sm" variant="primary" onClick={handleAddSrdItem}>
+            <Button size="sm" variant="primary" onClick={handleAddCatalogItem}>
               <Plus size={14} aria-hidden="true" />
-              <span>Add SRD Item</span>
+              <span>Add Item</span>
             </Button>
           </div>
 
@@ -260,91 +225,19 @@ export function InventoryView() {
       </Card>
 
       <div className="tc-inventory__grid">
-        <Card title="Custom Item Creator">
+        <Card title="Custom & Homebrew Items">
           <div className="tc-inventory__stack">
-            <div className="tc-inventory__field-grid">
-              <input
-                aria-label="Custom item name"
-                placeholder="Item name (e.g. Cloak of Protection)"
-                className="tc-inventory__input"
-                value={itemName}
-                onChange={(e) => setItemName(e.target.value)}
-              />
-              <select
-                aria-label="Custom item kind"
-                className="tc-inventory__select"
-                value={itemKind}
-                onChange={(e) => setItemKind(e.target.value as ItemKind)}
-              >
-                {(['weapon', 'armor', 'shield', 'wondrous', 'consumable', 'tool', 'gear'] as const).map((k) => (
-                  <option key={k} value={k}>
-                    {k}
-                  </option>
-                ))}
-              </select>
-              <NumberSpinner
-                ariaLabel="Item weight"
-                min={0}
-                step={0.5}
-                value={itemWeight}
-                onChange={setItemWeight}
-              />
-              {(itemKind === 'armor' || itemKind === 'shield') && (
-                <NumberSpinner
-                  ariaLabel="Armor class base"
-                  min={0}
-                  max={99}
-                  value={itemAc}
-                  onChange={setItemAc}
-                />
-              )}
-              {itemKind === 'weapon' && (
-                <>
-                  <input
-                    aria-label="Weapon damage dice"
-                    placeholder="Damage (e.g. 1d8)"
-                    className="tc-inventory__input"
-                    value={itemDamage}
-                    onChange={(e) => setItemDamage(e.target.value)}
-                  />
-                  <select
-                    aria-label="Weapon mastery"
-                    className="tc-inventory__select"
-                    value={itemMastery}
-                    onChange={(e) => setItemMastery(e.target.value as WeaponMastery | '')}
-                  >
-                    <option value="">No Mastery</option>
-                    {SRD_WEAPON_MASTERIES.map((m) => (
-                      <option key={m.id} value={m.id}>
-                        {m.name}
-                      </option>
-                    ))}
-                  </select>
-                </>
-              )}
-            </div>
-            <div className="tc-inventory__actions">
-              <Button size="sm" variant={itemAttune ? 'primary' : 'ghost'} onClick={() => setItemAttune((v) => !v)}>
-                {itemAttune ? 'Requires Attunement' : 'No Attunement'}
-              </Button>
-            </div>
-            <input
-              aria-label="Item modifiers shorthand"
-              placeholder="Modifiers shorthand (e.g. +1 ac; +1 save.con)"
-              className="tc-inventory__input"
-              value={itemModifiers}
-              onChange={(e) => setItemModifiers(e.target.value)}
-            />
-            <input
-              aria-label="Item notes"
-              placeholder="Optional notes or granted spell/resource info"
-              className="tc-inventory__input"
-              value={itemNotes}
-              onChange={(e) => setItemNotes(e.target.value)}
-            />
-            <Button size="sm" variant="primary" onClick={handleCreateCustomItem} style={{ alignSelf: 'flex-start' }}>
-              <Backpack size={14} aria-hidden="true" />
-              <span>Create Item</span>
+            <p className="tc-inventory__muted">
+              Author custom weapons, armor, and magic items with stat modifiers in the <strong>Homebrew Workshop</strong> so they appear automatically in your equipment picker.
+            </p>
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={() => setActiveView('homebrew')}
+              style={{ alignSelf: 'flex-start' }}
+            >
+              <Hammer size={14} aria-hidden="true" />
+              <span>Open Homebrew Workshop</span>
             </Button>
           </div>
         </Card>

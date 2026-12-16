@@ -1,12 +1,12 @@
 import { useMemo, useState } from 'react';
-import { ArrowRightLeft, Download, Plus, Trash2, Upload } from 'lucide-react';
+import { ArrowRightLeft, Plus, Trash2 } from 'lucide-react';
 import { Badge, Button, Card } from '@/components/ui';
 import { Adapter2014Modal } from '@/features/homebrew/Adapter2014Modal';
 import { ModifierBuilder } from '@/features/homebrew/ModifierBuilder';
-import { useCharacterStore } from '@/store/useCharacterStore';
+import { PackJsonTransferCard } from '@/features/homebrew/PackJsonTransferCard';
+import { WorkshopEntryAuthor } from '@/features/homebrew/WorkshopEntryAuthor';
 import { useHomebrewStore } from '@/store/useHomebrewStore';
 import type { HomebrewPack, Modifier } from '@/types';
-import { deserializeCharacter, deserializeHomebrewPack } from '@/utils/exportImport';
 import '@/features/homebrew/homebrew.css';
 
 export function HomebrewView() {
@@ -17,11 +17,6 @@ export function HomebrewView() {
   const deletePack = useHomebrewStore((s) => s.deletePack);
   const addEntry = useHomebrewStore((s) => s.addEntry);
   const removeEntry = useHomebrewStore((s) => s.removeEntry);
-  const importPackJson = useHomebrewStore((s) => s.importPackJson);
-  const exportPackJson = useHomebrewStore((s) => s.exportPackJson);
-
-  const importCharacterJson = useCharacterStore((s) => s.importCharacterJson);
-  const exportActiveCharacterJson = useCharacterStore((s) => s.exportActiveCharacterJson);
 
   const activePack = useMemo(
     () => packs.find((p) => p.id === activePackId) ?? null,
@@ -31,9 +26,7 @@ export function HomebrewView() {
   const [newPackName, setNewPackName] = useState('');
   const [newPackAuthor, setNewPackAuthor] = useState('Dungeon Master');
   const [adapterOpen, setAdapterOpen] = useState(false);
-
-  const [jsonPayload, setJsonPayload] = useState('');
-  const [jsonStatus, setJsonStatus] = useState<{ ok: boolean; message: string } | null>(null);
+  const [liveModifiers, setLiveModifiers] = useState<Modifier[]>([]);
 
   const handleCreatePack = () => {
     const name = newPackName.trim();
@@ -54,7 +47,7 @@ export function HomebrewView() {
     setNewPackName('');
   };
 
-  const handleAddFeatToPack = (name: string, description: string, modifiers: Modifier[]) => {
+  const handleAddFeatQuick = (name: string, description: string, modifiers: Modifier[]) => {
     if (!activePack) return;
     addEntry(activePack.id, {
       id: `entry-${Date.now().toString(36)}`,
@@ -65,67 +58,13 @@ export function HomebrewView() {
     });
   };
 
-  const handleExportCharacter = () => {
-    const json = exportActiveCharacterJson();
-    if (!json) {
-      setJsonStatus({ ok: false, message: 'No active character to export.' });
-      return;
-    }
-    setJsonPayload(json);
-    setJsonStatus({ ok: true, message: 'Exported active character JSON.' });
-  };
-
-  const handleExportPack = () => {
-    if (!activePack) {
-      setJsonStatus({ ok: false, message: 'Select a Homebrew Pack to export.' });
-      return;
-    }
-    const json = exportPackJson(activePack.id);
-    if (!json) return;
-    setJsonPayload(json);
-    setJsonStatus({ ok: true, message: `Exported pack "${activePack.name}".` });
-  };
-
-  const handleImportJson = (kind: 'character' | 'pack') => {
-    if (!jsonPayload.trim()) {
-      setJsonStatus({ ok: false, message: 'Paste JSON into the box before importing.' });
-      return;
-    }
-    if (kind === 'character') {
-      const check = deserializeCharacter(jsonPayload);
-      if (!check.ok) {
-        setJsonStatus({ ok: false, message: `Character import failed: ${check.error}` });
-        return;
-      }
-      const res = importCharacterJson(jsonPayload);
-      setJsonStatus(
-        res.ok
-          ? { ok: true, message: `Imported character "${check.data.name}".` }
-          : { ok: false, message: res.error },
-      );
-      return;
-    }
-
-    const check = deserializeHomebrewPack(jsonPayload);
-    if (!check.ok) {
-      setJsonStatus({ ok: false, message: `Pack import failed: ${check.error}` });
-      return;
-    }
-    const res = importPackJson(jsonPayload);
-    setJsonStatus(
-      res.ok
-        ? { ok: true, message: `Imported pack "${check.data.name}".` }
-        : { ok: false, message: res.error },
-    );
-  };
-
   return (
     <div className="tc-homebrew">
       <header className="tc-homebrew__header">
         <div>
-          <h2>Homebrew Studio &amp; 2014→2024 Adapter</h2>
+          <h2>Homebrew Workshop &amp; 2014→2024 Adapter</h2>
           <p className="tc-homebrew__muted">
-            Author packs, preview modifiers live against your active character, and import/export validated JSON.
+            Author spells, feats, items, species, backgrounds, classes &amp; subclasses into IndexedDB packs, preview modifiers live, and transfer validated .json packs.
           </p>
         </div>
         {activePack && (
@@ -163,7 +102,7 @@ export function HomebrewView() {
             </div>
 
             {packs.length === 0 ? (
-              <p className="tc-homebrew__muted">No homebrew packs yet. Create one or import JSON below.</p>
+              <p className="tc-homebrew__muted">No homebrew packs yet. Create one or import a .json pack below.</p>
             ) : (
               packs.map((pack) => (
                 <div key={pack.id} className="tc-homebrew__row">
@@ -194,7 +133,7 @@ export function HomebrewView() {
               <div className="tc-homebrew__stack">
                 <span className="tc-homebrew__label">Entries in {activePack.name}</span>
                 {activePack.entries.length === 0 ? (
-                  <p className="tc-homebrew__muted">No entries yet. Save a feat from the Modifier Builder.</p>
+                  <p className="tc-homebrew__muted">No entries yet. Author an entry in the Workshop.</p>
                 ) : (
                   activePack.entries.map((entry) => (
                     <div key={entry.id} className="tc-homebrew__row">
@@ -218,41 +157,20 @@ export function HomebrewView() {
           </div>
         </Card>
 
-        <ModifierBuilder onAddToPack={activePack ? handleAddFeatToPack : undefined} />
+        <WorkshopEntryAuthor
+          activePack={activePack}
+          liveModifiers={liveModifiers}
+          onSaveEntry={addEntry}
+        />
       </div>
 
-      <Card title="JSON Import / Export (Zod Validated)">
-        <div className="tc-homebrew__stack">
-          <div className="tc-homebrew__actions">
-            <Button size="sm" onClick={handleExportCharacter}>
-              <Download size={14} aria-hidden="true" />
-              <span>Export Active Character</span>
-            </Button>
-            <Button size="sm" onClick={handleExportPack} disabled={!activePack}>
-              <Download size={14} aria-hidden="true" />
-              <span>Export Active Pack</span>
-            </Button>
-            <Button size="sm" variant="primary" onClick={() => handleImportJson('character')}>
-              <Upload size={14} aria-hidden="true" />
-              <span>Import Character JSON</span>
-            </Button>
-            <Button size="sm" variant="secondary" onClick={() => handleImportJson('pack')}>
-              <Upload size={14} aria-hidden="true" />
-              <span>Import Pack JSON</span>
-            </Button>
-          </div>
-          <textarea
-            aria-label="JSON import export payload"
-            className="tc-homebrew__textarea"
-            value={jsonPayload}
-            onChange={(e) => setJsonPayload(e.target.value)}
-            placeholder="Exported JSON appears here, or paste Character / HomebrewPack JSON to import..."
-          />
-          {jsonStatus && (
-            <p className={jsonStatus.ok ? 'tc-homebrew__success' : 'tc-homebrew__error'}>{jsonStatus.message}</p>
-          )}
-        </div>
-      </Card>
+      <ModifierBuilder
+        title="Stat Modifier Builder & Live Smart Preview (Attached to Workshop Entries)"
+        onModifiersChange={setLiveModifiers}
+        onAddToPack={activePack ? handleAddFeatQuick : undefined}
+      />
+
+      <PackJsonTransferCard activePack={activePack} />
 
       <Adapter2014Modal
         open={adapterOpen}

@@ -1,18 +1,17 @@
 import { useMemo, useRef, useState, type ChangeEvent } from 'react';
-import { Flame, Minus, Plus, Sparkles, Trash2, Upload } from 'lucide-react';
+import { Flame, Hammer, Minus, Plus, Trash2, Upload } from 'lucide-react';
 import { Badge, Button, Card, MediaImage, NumberSpinner, StatChip } from '@/components/ui';
-import { SRD_SPELLS } from '@/data';
 import { useCharacterStore } from '@/store/useCharacterStore';
+import { useHomebrewStore } from '@/store/useHomebrewStore';
+import { useUiStore } from '@/store/useUiStore';
 import type { Spell, SpellSlotPool } from '@/types';
+import { resolveSpellCatalog } from '@/utils/catalogResolver';
 import { deleteMediaAsset, saveMediaAsset } from '@/utils/mediaStorage';
 import { resolveCharacterStats } from '@/utils/statResolver';
 import '@/features/spells/spells.css';
 
 const SPELL_ICONS_KEY = 'tomecraft-spell-icons';
 const SPELL_LEVELS: ReadonlyArray<SpellSlotPool['level']> = [1, 2, 3, 4, 5, 6, 7, 8, 9];
-const SCHOOLS: ReadonlyArray<Spell['school']> = [
-  'abjuration', 'conjuration', 'divination', 'enchantment', 'evocation', 'illusion', 'necromancy', 'transmutation',
-];
 
 function readMap(): Record<string, string> {
   try {
@@ -40,9 +39,12 @@ export function SpellsView() {
   const spendSpellSlot = useCharacterStore((s) => s.spendSpellSlot);
   const restoreSpellSlot = useCharacterStore((s) => s.restoreSpellSlot);
   const setConcentratingOn = useCharacterStore((s) => s.setConcentratingOn);
+  const packs = useHomebrewStore((s) => s.packs);
+  const setActiveView = useUiStore((s) => s.setActiveView);
 
   const character = useMemo(() => characters.find((c) => c.id === activeCharacterId) ?? null, [characters, activeCharacterId]);
   const stats = useMemo(() => (character ? resolveCharacterStats(character) : null), [character]);
+  const catalogSpells = useMemo(() => resolveSpellCatalog(packs), [packs]);
 
   const [iconMap, setIconMap] = useState<Record<string, string>>(readMap);
   const [uploadSpellId, setUploadSpellId] = useState<string | null>(null);
@@ -52,14 +54,7 @@ export function SpellsView() {
   const [slotMax, setSlotMax] = useState(2);
   const [slotIsPact, setSlotIsPact] = useState(false);
 
-  const [srdSpellId, setSrdSpellId] = useState(SRD_SPELLS[0]?.id ?? '');
-  const [customName, setCustomName] = useState('');
-  const [customLevel, setCustomLevel] = useState<Spell['level']>(1);
-  const [customSchool, setCustomSchool] = useState<Spell['school']>('evocation');
-  const [customConc, setCustomConc] = useState(false);
-  const [customRitual, setCustomRitual] = useState(false);
-  const [customAlwaysPrep, setCustomAlwaysPrep] = useState(false);
-  const [customDesc, setCustomDesc] = useState('');
+  const [selectedSpellId, setSelectedSpellId] = useState(() => catalogSpells[0]?.id ?? '');
 
   if (!character || !stats) {
     return (
@@ -79,33 +74,11 @@ export function SpellsView() {
     upsertCharacter({ ...character, spellSlots });
   };
 
-  const handleAddSrdSpell = () => {
-    const tpl = SRD_SPELLS.find((s) => s.id === srdSpellId);
+  const handleAddCatalogSpell = () => {
+    const tpl = catalogSpells.find((s) => s.id === selectedSpellId) ?? catalogSpells[0];
     if (!tpl || character.spells.some((s) => s.id === tpl.id)) return;
-    upsertCharacter({ ...character, spells: [...character.spells, { ...tpl }] });
-  };
-
-  const handleAddCustomSpell = () => {
-    const name = customName.trim();
-    if (!name) return;
-    const newSpell: Spell = {
-      id: `spell-${Date.now().toString(36)}`,
-      name,
-      level: customLevel,
-      school: customSchool,
-      castingTime: 'action',
-      range: '60 feet',
-      components: { verbal: true, somatic: true },
-      duration: customConc ? 'Concentration, up to 1 minute' : 'Instantaneous',
-      concentration: customConc,
-      ritual: customRitual,
-      prepared: true,
-      alwaysPrepared: customAlwaysPrep || undefined,
-      description: customDesc.trim() || 'Custom spell.',
-    };
-    upsertCharacter({ ...character, spells: [...character.spells, newSpell] });
-    setCustomName('');
-    setCustomDesc('');
+    const { source: _source, packId: _packId, packName: _packName, ...spell } = tpl;
+    upsertCharacter({ ...character, spells: [...character.spells, { ...spell }] });
   };
 
   const handleToggleSpellFlag = (spellId: string, flag: 'prepared' | 'alwaysPrepared') => {
@@ -208,10 +181,14 @@ export function SpellsView() {
         <Card title="Known, Prepared & Granted Spells">
           <div className="tc-spells__stack">
             <div className="tc-spells__actions">
-              <select aria-label="SRD spell to add" className="tc-spells__select" style={{ flex: 1 }} value={srdSpellId} onChange={(e) => setSrdSpellId(e.target.value)}>
-                {SRD_SPELLS.map((s) => <option key={s.id} value={s.id}>{s.name} (Lvl {s.level})</option>)}
+              <select aria-label="Catalog spell to add" className="tc-spells__select" style={{ flex: 1 }} value={selectedSpellId} onChange={(e) => setSelectedSpellId(e.target.value)}>
+                {catalogSpells.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.name} ({s.level === 0 ? 'Cantrip' : `Lvl ${s.level}`} • {s.source === 'homebrew' ? `Homebrew: ${s.packName ?? 'Pack'}` : 'SRD'})
+                  </option>
+                ))}
               </select>
-              <Button size="sm" variant="primary" onClick={handleAddSrdSpell}><Plus size={14} aria-hidden="true" /><span>Add SRD</span></Button>
+              <Button size="sm" variant="primary" onClick={handleAddCatalogSpell}><Plus size={14} aria-hidden="true" /><span>Add Spell</span></Button>
             </div>
 
             {character.spells.length === 0 ? (
@@ -259,25 +236,13 @@ export function SpellsView() {
           </div>
         </Card>
 
-        <Card title="Create Custom Spell">
+        <Card title="Custom & Homebrew Spells">
           <div className="tc-spells__stack">
-            <div className="tc-spells__field-grid">
-              <input aria-label="Custom spell name" placeholder="Spell name" className="tc-spells__input" value={customName} onChange={(e) => setCustomName(e.target.value)} />
-              <select aria-label="Custom spell level" className="tc-spells__select" value={customLevel} onChange={(e) => setCustomLevel(Number.parseInt(e.target.value, 10) as Spell['level'])}>
-                {[0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((lvl) => <option key={lvl} value={lvl}>{lvl === 0 ? 'Cantrip' : `Level ${lvl}`}</option>)}
-              </select>
-              <select aria-label="Custom spell school" className="tc-spells__select" value={customSchool} onChange={(e) => setCustomSchool(e.target.value as Spell['school'])}>
-                {SCHOOLS.map((sch) => <option key={sch} value={sch}>{sch}</option>)}
-              </select>
-            </div>
-            <div className="tc-spells__actions">
-              <Button size="sm" variant={customConc ? 'primary' : 'ghost'} onClick={() => setCustomConc((v) => !v)}>Concentration</Button>
-              <Button size="sm" variant={customRitual ? 'primary' : 'ghost'} onClick={() => setCustomRitual((v) => !v)}>Ritual</Button>
-              <Button size="sm" variant={customAlwaysPrep ? 'primary' : 'ghost'} onClick={() => setCustomAlwaysPrep((v) => !v)}>Always Prepared / Granted</Button>
-            </div>
-            <textarea aria-label="Custom spell description" placeholder="Spell description..." className="tc-spells__textarea" value={customDesc} onChange={(e) => setCustomDesc(e.target.value)} />
-            <Button size="sm" variant="primary" onClick={handleAddCustomSpell} style={{ alignSelf: 'flex-start' }}>
-              <Sparkles size={14} aria-hidden="true" /><span>Add Custom Spell</span>
+            <p className="tc-spells__muted">
+              Author custom spells in the <strong>Homebrew Workshop</strong> so they persist across characters and appear automatically in your spell picker.
+            </p>
+            <Button size="sm" variant="secondary" onClick={() => setActiveView('homebrew')} style={{ alignSelf: 'flex-start' }}>
+              <Hammer size={14} aria-hidden="true" /><span>Open Homebrew Workshop</span>
             </Button>
           </div>
         </Card>

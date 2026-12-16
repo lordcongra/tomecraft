@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Plus, Sparkles } from 'lucide-react';
 import { Badge, Button, Card, NumberSpinner, StatChip } from '@/components/ui';
 import { useCharacterStore } from '@/store/useCharacterStore';
@@ -9,6 +9,8 @@ import '@/features/homebrew/homebrew.css';
 
 export interface ModifierBuilderProps {
   onAddToPack?: (name: string, description: string, modifiers: Modifier[]) => void;
+  onModifiersChange?: (modifiers: Modifier[]) => void;
+  title?: string;
 }
 
 const TARGET_OPTIONS: ReadonlyArray<{ value: StatTarget; label: string }> = [
@@ -35,7 +37,11 @@ const QUICK_TAGS: ReadonlyArray<string> = [
   '+10 speed.walk',
 ];
 
-export function ModifierBuilder({ onAddToPack }: ModifierBuilderProps) {
+export function ModifierBuilder({
+  onAddToPack,
+  onModifiersChange,
+  title = 'Modifier Builder & Live Smart Preview',
+}: ModifierBuilderProps) {
   const characters = useCharacterStore((s) => s.characters);
   const activeCharacterId = useCharacterStore((s) => s.activeCharacterId);
   const upsertCharacter = useCharacterStore((s) => s.upsertCharacter);
@@ -60,6 +66,10 @@ export function ModifierBuilder({ onAddToPack }: ModifierBuilderProps) {
       }),
     [shorthand, ruleName],
   );
+
+  useEffect(() => {
+    onModifiersChange?.(parsed.modifiers);
+  }, [onModifiersChange, parsed.modifiers]);
 
   const previewDeltas = useMemo(() => {
     if (!activeCharacter) return [];
@@ -107,7 +117,7 @@ export function ModifierBuilder({ onAddToPack }: ModifierBuilderProps) {
   };
 
   return (
-    <Card title="Modifier Builder & Live Smart Preview">
+    <Card title={title}>
       <div className="tc-homebrew__stack">
         <label className="tc-homebrew__stack" style={{ gap: 4 }}>
           <span className="tc-homebrew__label">Rule / Feat Name</span>

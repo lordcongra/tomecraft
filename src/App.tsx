@@ -19,7 +19,7 @@ const NAV_ITEMS: ReadonlyArray<{ id: AppView; label: string }> = [
   { id: 'build', label: 'Builder' },
   { id: 'spells', label: 'Spells' },
   { id: 'inventory', label: 'Inventory' },
-  { id: 'homebrew', label: 'Homebrew' },
+  { id: 'homebrew', label: 'Homebrew Workshop' },
 ];
 
 function createStarterCharacter(): Character {
