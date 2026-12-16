@@ -106,10 +106,11 @@ export function collectCharacterGrantSources(
 
   if (matchedSpecies?.traitDetails) {
     for (const trait of matchedSpecies.traitDetails) {
-      const spellGrants = trait.spellGrants ?? [];
-      const choices = trait.choices ?? [];
+      const traitRank = character.speciesTraitRanks?.[trait.id] ?? 1;
+      const unlockedSubs = (trait.subTraits ?? []).filter((s) => traitRank >= (s.unlockAtRank ?? 1));
+      const spellGrants = [...(trait.spellGrants ?? []), ...unlockedSubs.flatMap((s) => s.spellGrants ?? [])];
+      const choices = [...(trait.choices ?? []), ...unlockedSubs.flatMap((s) => s.choices ?? [])];
       if (spellGrants.length === 0 && choices.length === 0) continue;
-
       sources.push({
         sourceKey: `species:${matchedSpecies.id}:${trait.id}`,
         label: `${matchedSpecies.name}: ${trait.name}`,

@@ -83,6 +83,13 @@ export interface SpeciesSubTrait {
   description: string;
   modifiers: Modifier[];
   actionEconomy?: ActionEconomy;
+  unlockAtRank?: number;
+  grantedSpells?: string[];
+  spellGrants?: TraitSpellGrant[];
+  choices?: TraitChoiceGrant[];
+  resource?: TraitResourceGrant;
+  senses?: TraitSenses;
+  speeds?: TraitSpeeds;
 }
 
 export interface SpeciesTraitDetail {

@@ -10,7 +10,11 @@ import type {
   TraitSpeeds,
   TraitSpellGrant,
 } from '@/types';
-import { detectMechanicsFromProse, stripMarkdownFormatting } from '@/utils/homebrewMarkdownMechanics';
+import {
+  detectMechanicsFromProse,
+  detectSubTraitUnlockRank,
+  stripMarkdownFormatting,
+} from '@/utils/homebrewMarkdownMechanics';
 import { parseModifierRules } from '@/utils/modifierParser';
 
 export interface ParsedTraitBlock {
@@ -146,25 +150,34 @@ export function buildParsedTraitBlock(
     const subRaw = sub.rawLines.join('\n').trim();
     const subDesc = stripMarkdownFormatting(sub.rawLines.join(' ')).trim();
     const subDetected = detectMechanicsFromProse(subRaw);
-    if (subDetected.detectedDarkvision && !detectedDarkvision) {
-      detectedDarkvision = subDetected.detectedDarkvision;
-    }
+    const unlockAtRank = detectSubTraitUnlockRank(subDesc);
+    const isRepeatGated = unlockAtRank !== undefined && unlockAtRank > 1;
+
     const subParsed = parseModifierRules(subDetected.suggestedShorthand.join('\n'), {
       sourceId: subId,
       sourceLabel: `${t.name}: ${sub.name}`,
     });
-    subDetected.suggestedShorthand.forEach((s) => traitShorthand.add(s));
-    subDetected.mechanicsSummary.forEach((s) => traitSummary.add(s));
-    subDetected.grantedSpells?.forEach((sp) => traitSpells.add(sp));
-    if (subDetected.spellGrants?.length) spellGrants.push(...subDetected.spellGrants);
-    if (subDetected.choices?.length) choices.push(...subDetected.choices);
-    if (!resource && subDetected.resource) resource = subDetected.resource;
-    if (!creatureTypeOverride && subDetected.creatureTypeOverride) {
-      creatureTypeOverride = subDetected.creatureTypeOverride;
+
+    if (isRepeatGated) {
+      repeatable = true;
+      traitSummary.add('Repeatable Trait');
+    } else {
+      if (subDetected.detectedDarkvision && !detectedDarkvision) {
+        detectedDarkvision = subDetected.detectedDarkvision;
+      }
+      subDetected.suggestedShorthand.forEach((s) => traitShorthand.add(s));
+      subDetected.mechanicsSummary.forEach((s) => traitSummary.add(s));
+      subDetected.grantedSpells?.forEach((sp) => traitSpells.add(sp));
+      if (subDetected.spellGrants?.length) spellGrants.push(...subDetected.spellGrants);
+      if (subDetected.choices?.length) choices.push(...subDetected.choices);
+      if (!resource && subDetected.resource) resource = subDetected.resource;
+      if (!creatureTypeOverride && subDetected.creatureTypeOverride) {
+        creatureTypeOverride = subDetected.creatureTypeOverride;
+      }
+      if (subDetected.senses) senses = { ...senses, ...subDetected.senses };
+      if (subDetected.speeds) speeds = { ...speeds, ...subDetected.speeds };
+      if (subDetected.repeatable) repeatable = true;
     }
-    if (subDetected.senses) senses = { ...senses, ...subDetected.senses };
-    if (subDetected.speeds) speeds = { ...speeds, ...subDetected.speeds };
-    if (subDetected.repeatable) repeatable = true;
 
     return {
       id: subId,
@@ -172,6 +185,17 @@ export function buildParsedTraitBlock(
       description: subDesc,
       modifiers: subParsed.modifiers,
       ...(subDetected.actionEconomy ? { actionEconomy: subDetected.actionEconomy } : {}),
+      ...(isRepeatGated
+        ? {
+            unlockAtRank,
+            ...(subDetected.grantedSpells?.length ? { grantedSpells: subDetected.grantedSpells } : {}),
+            ...(subDetected.spellGrants?.length ? { spellGrants: subDetected.spellGrants } : {}),
+            ...(subDetected.choices?.length ? { choices: subDetected.choices } : {}),
+            ...(subDetected.resource ? { resource: subDetected.resource } : {}),
+            ...(subDetected.senses ? { senses: subDetected.senses } : {}),
+            ...(subDetected.speeds ? { speeds: subDetected.speeds } : {}),
+          }
+        : {}),
     };
   });
 

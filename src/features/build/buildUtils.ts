@@ -58,11 +58,40 @@ export function formatCatalogSourceLabel(meta: CatalogMeta): string {
   return 'PHB 2024';
 }
 
+export function getSpeciesTraitRank(character: Character, traitId: string): number {
+  return Math.max(1, character.speciesTraitRanks?.[traitId] ?? 1);
+}
+
+/**
+ * Update the selected rank for a repeatable species trait and re-apply species mechanics.
+ */
+export function setSpeciesTraitRank(
+  character: Character,
+  species: CatalogSpecies,
+  traitId: string,
+  rank: number,
+): Character {
+  const nextRank = Math.max(1, Math.floor(rank));
+  const nextRanks: Record<string, number> = {
+    ...(character.speciesTraitRanks ?? {}),
+    [traitId]: nextRank,
+  };
+  return applySpeciesToCharacter(
+    {
+      ...character,
+      speciesTraitRanks: nextRanks,
+    },
+    species,
+  );
+}
+
 /**
  * Apply a catalog Species to a Character, updating species name, speed delta, species modifiers,
  * skill proficiencies/expertise, and innate granted spells.
  */
 export function applySpeciesToCharacter(character: Character, species: CatalogSpecies): Character {
+  const isSameSpecies = character.species.trim().toLowerCase() === species.name.trim().toLowerCase();
+  const nextTraitRanks = isSameSpecies ? character.speciesTraitRanks : undefined;
   const speciesMods: Modifier[] = [];
   const proficientSet = new Set(character.proficientSkills);
   const expertiseSet = new Set(character.expertiseSkills);
@@ -109,7 +138,11 @@ export function applySpeciesToCharacter(character: Character, species: CatalogSp
       }
 
       if (trait.subTraits) {
+        const traitRank = nextTraitRanks?.[trait.id] ?? 1;
         for (const sub of trait.subTraits) {
+          const requiredRank = sub.unlockAtRank ?? 1;
+          if (traitRank < requiredRank) continue;
+
           for (let k = 0; k < sub.modifiers.length; k += 1) {
             const mod = sub.modifiers[k];
             speciesMods.push({
@@ -121,6 +154,9 @@ export function applySpeciesToCharacter(character: Character, species: CatalogSp
           }
           collectSkillGrantsFromModifiers(sub.modifiers, proficientSet, expertiseSet);
           collectSkillGrantsFromProse(sub.description, proficientSet, expertiseSet);
+          if (sub.grantedSpells) {
+            grantedSpellNames.push(...sub.grantedSpells);
+          }
         }
       }
     }
@@ -147,6 +183,7 @@ export function applySpeciesToCharacter(character: Character, species: CatalogSp
   return {
     ...character,
     species: species.name,
+    speciesTraitRanks: nextTraitRanks,
     proficientSkills: [...proficientSet],
     expertiseSkills: [...expertiseSet],
     spells: nextSpells,
@@ -161,6 +198,7 @@ export function applyCustomSpeciesToCharacter(character: Character, speciesName:
   return {
     ...character,
     species: speciesName,
+    speciesTraitRanks: undefined,
     customModifiers: replaceTaggedModifiers(character.customModifiers, 'species', []),
   };
 }

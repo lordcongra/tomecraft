@@ -13,6 +13,7 @@ import {
   extractResourceFromProse,
   extractSensesSpeedsAndType,
   normalizeSkillSlug,
+  parseWordCount,
   splitListItems,
 } from '@/utils/homebrewMarkdownMechanicsUtils';
 import { extractSpellGrantsFromProse } from '@/utils/homebrewMarkdownSpellUtils';
@@ -279,4 +280,24 @@ export function detectMechanicsFromProse(prose: string): DetectedMechanics {
     ...(envResult.speeds ? { speeds: envResult.speeds } : {}),
     ...(envResult.repeatable ? { repeatable: envResult.repeatable } : {}),
   };
+}
+
+/**
+ * Detect whether a sub-trait's prose gates its mechanics behind taking the parent trait
+ * multiple times (e.g. "If you take this trait twice..." -> 2).
+ */
+export function detectSubTraitUnlockRank(cleanProse: string): number | undefined {
+  if (/\b(?:if\s+you\s+)?(?:take|choose)\s+this\s+trait\s+(?:twice|a\s+second\s+time)\b/i.test(cleanProse)) {
+    return 2;
+  }
+  const timesMatch =
+    /\b(?:if\s+you\s+)?(?:take|choose)\s+this\s+trait\s+(two|three|four|five|six|\d+)\s+times\b/i.exec(cleanProse);
+  if (timesMatch) {
+    const count = parseWordCount(timesMatch[1]);
+    return count >= 2 ? count : undefined;
+  }
+  if (/\b(?:if\s+you\s+)?(?:take|choose)\s+this\s+trait\s+(?:multiple\s+times|more\s+than\s+once)\b/i.test(cleanProse)) {
+    return 2;
+  }
+  return undefined;
 }

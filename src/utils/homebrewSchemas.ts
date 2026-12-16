@@ -7,8 +7,12 @@ import type {
   LevelFeature,
   Modifier,
   ResourceTemplate,
+  SpeciesSubTrait,
   Spell,
   TraitChoiceGrant,
+  TraitResourceGrant,
+  TraitSenses,
+  TraitSpeeds,
   TraitSpellGrant,
 } from '@/types';
 
@@ -30,6 +34,27 @@ export const TraitChoiceGrantSchema: z.ZodType<TraitChoiceGrant> = z.object({
   options: z.array(z.string()).optional(),
   proficiencyLevel: z.enum(['proficiency', 'expertise']).optional(),
 });
+
+export const TraitResourceGrantSchema: z.ZodType<TraitResourceGrant> = z.object({
+  usesFormula: z.enum(['1', 'pb', '2x-pb', 'ability-mod']),
+  recharge: z.enum(['short', 'long']),
+  ability: z.enum(['str', 'dex', 'con', 'int', 'wis', 'cha']).optional(),
+});
+
+export const TraitSensesSchema: z.ZodType<TraitSenses> = z.object({
+  darkvision: z.number().int().min(0).optional(),
+  blindsight: z.number().int().min(0).optional(),
+  tremorsense: z.number().int().min(0).optional(),
+});
+
+export const TraitSpeedsSchema: z.ZodType<TraitSpeeds> = z.object({
+  fly: z.number().int().min(0).optional(),
+  swim: z.number().int().min(0).optional(),
+  climb: z.number().int().min(0).optional(),
+  walkDelta: z.number().int().optional(),
+});
+
+const ActionEconomySchema = z.enum(['action', 'bonus-action', 'reaction', 'free', 'minute', 'hour']);
 
 export const LevelFeatureSchema: z.ZodType<LevelFeature> = z.object({
   level: z.number().int().min(1).max(20),
@@ -61,6 +86,21 @@ export function createHomebrewPackSchema(deps: HomebrewPackSchemaDeps): z.ZodTyp
     ItemSchema,
     SpellSchema,
   } = deps;
+
+  const SpeciesSubTraitSchema: z.ZodType<SpeciesSubTrait> = z.object({
+    id: z.string().min(1),
+    name: z.string().min(1),
+    description: z.string(),
+    modifiers: z.array(ModifierSchema),
+    actionEconomy: ActionEconomySchema.optional(),
+    unlockAtRank: z.number().int().min(1).optional(),
+    grantedSpells: z.array(z.string()).optional(),
+    spellGrants: z.array(TraitSpellGrantSchema).optional(),
+    choices: z.array(TraitChoiceGrantSchema).optional(),
+    resource: TraitResourceGrantSchema.optional(),
+    senses: TraitSensesSchema.optional(),
+    speeds: TraitSpeedsSchema.optional(),
+  });
 
   return z.object({
     id: z.string().min(1),
@@ -109,8 +149,17 @@ export function createHomebrewPackSchema(deps: HomebrewPackSchemaDeps): z.ZodTyp
                 category: z.enum(['combat', 'exploration', 'roleplaying', 'general']),
                 description: z.string(),
                 modifiers: z.array(ModifierSchema),
+                subTraits: z.array(SpeciesSubTraitSchema).optional(),
+                actionEconomy: ActionEconomySchema.optional(),
+                grantedSpells: z.array(z.string()).optional(),
+                traitTypeLabel: z.string().optional(),
                 spellGrants: z.array(TraitSpellGrantSchema).optional(),
                 choices: z.array(TraitChoiceGrantSchema).optional(),
+                resource: TraitResourceGrantSchema.optional(),
+                creatureTypeOverride: z.string().optional(),
+                senses: TraitSensesSchema.optional(),
+                speeds: TraitSpeedsSchema.optional(),
+                repeatable: z.boolean().optional(),
               }),
             )
             .optional(),

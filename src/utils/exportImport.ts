@@ -241,6 +241,7 @@ export const CharacterSchema: z.ZodType<Character> = z.object({
   }),
   customModifiers: z.array(ModifierSchema),
   resolvedChoices: z.record(z.string(), z.array(z.string())).optional(),
+  speciesTraitRanks: z.record(z.string(), z.number().int().min(1)).optional(),
   notes: z.string(),
   updatedAt: z.string(),
 });

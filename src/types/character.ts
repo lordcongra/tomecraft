@@ -86,6 +86,7 @@ export interface Character {
   };
   customModifiers: Modifier[];
   resolvedChoices?: Record<string, string[]>;
+  speciesTraitRanks?: Record<string, number>;
   notes: string;
   updatedAt: string;
 }
