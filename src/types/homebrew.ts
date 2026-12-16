@@ -15,6 +15,16 @@ export type HomebrewEntryKind =
 
 export type ResourceTemplate = Omit<ResourcePool, 'current'>;
 
+export type SpeciesTraitCategory = 'combat' | 'exploration' | 'roleplaying' | 'general';
+
+export interface SpeciesTraitDetail {
+  id: string;
+  name: string;
+  category: SpeciesTraitCategory;
+  description: string;
+  modifiers: Modifier[];
+}
+
 /**
  * A single authored or imported homebrew entity.
  */
@@ -43,10 +53,12 @@ export type HomebrewEntry =
       id: string;
       kind: 'species';
       name: string;
+      creatureType?: string;
       speed: number;
       size: 'Small' | 'Medium' | 'Small or Medium';
       darkvision?: number;
       traits: string[];
+      traitDetails?: SpeciesTraitDetail[];
       description?: string;
       modifiers: Modifier[];
     }

@@ -96,6 +96,19 @@ export function applySpeciesToCharacter(character: Character, species: CatalogSp
       sourceLabel: mod.sourceLabel || species.name,
     });
   }
+  if (species.traitDetails) {
+    for (const trait of species.traitDetails) {
+      for (let j = 0; j < trait.modifiers.length; j += 1) {
+        const mod = trait.modifiers[j];
+        speciesMods.push({
+          ...mod,
+          id: `species-trait-${species.id}-${trait.id}-${j}-${mod.id}`,
+          sourceId: 'species',
+          sourceLabel: mod.sourceLabel || `${species.name}: ${trait.name}`,
+        });
+      }
+    }
+  }
 
   return {
     ...character,

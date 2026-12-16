@@ -17,6 +17,7 @@ import '@/features/homebrew/homebrew.css';
 export interface ModifierBuilderProps {
   onAddToPack?: (name: string, description: string, modifiers: Modifier[]) => void;
   onModifiersChange?: (modifiers: Modifier[]) => void;
+  importedShorthand?: { text: string; name?: string; nonce: number } | null;
   title?: string;
 }
 
@@ -34,6 +35,7 @@ const QUICK_TAGS: ReadonlyArray<string> = [
 export function ModifierBuilder({
   onAddToPack,
   onModifiersChange,
+  importedShorthand,
   title = 'Modifier Builder & Live Smart Preview',
 }: ModifierBuilderProps) {
   const characters = useCharacterStore((s) => s.characters);
@@ -62,6 +64,14 @@ export function ModifierBuilder({
       }),
     [shorthand, ruleName],
   );
+
+  useEffect(() => {
+    if (!importedShorthand) return;
+    if (importedShorthand.name) {
+      setRuleName(importedShorthand.name);
+    }
+    setShorthand(importedShorthand.text);
+  }, [importedShorthand]);
 
   useEffect(() => {
     onModifiersChange?.(parsed.modifiers);

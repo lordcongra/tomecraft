@@ -1,12 +1,14 @@
-import type { Modifier } from '@/types';
+import type { Modifier, SpeciesTraitDetail } from '@/types';
 
 export interface SrdSpeciesTemplate {
   id: string;
   name: string;
+  creatureType?: string;
   speed: number;
   size: 'Small' | 'Medium' | 'Small or Medium';
   darkvision?: number;
   traits: string[];
+  traitDetails?: SpeciesTraitDetail[];
   description: string;
   modifiers: Modifier[];
 }

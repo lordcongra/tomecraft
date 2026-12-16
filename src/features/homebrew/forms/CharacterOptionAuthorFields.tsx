@@ -1,6 +1,7 @@
 import { Button, NumberSpinner } from '@/components/ui';
 import { SRD_CLASSES } from '@/data';
-import type { AbilityKey, FeatCategory } from '@/types';
+import { SpeciesTraitEditor } from '@/features/homebrew/forms/SpeciesTraitEditor';
+import type { AbilityKey, FeatCategory, SpeciesTraitDetail } from '@/types';
 
 const ABILITIES: ReadonlyArray<AbilityKey> = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
 const FEAT_CATEGORIES: ReadonlyArray<{ value: FeatCategory; label: string }> = [
@@ -11,10 +12,12 @@ const FEAT_CATEGORIES: ReadonlyArray<{ value: FeatCategory; label: string }> = [
 ];
 
 export interface SpeciesDraft {
+  creatureType: string;
   speed: number;
   size: 'Small' | 'Medium' | 'Small or Medium';
   darkvision: number;
   traitsText: string;
+  traitDetails: SpeciesTraitDetail[];
 }
 
 export interface BackgroundDraft {
@@ -70,6 +73,16 @@ export function SpeciesAuthorFields({
     <div className="tc-homebrew__stack">
       <div className="tc-homebrew__field-grid">
         <label className="tc-homebrew__stack" style={{ gap: 4 }}>
+          <span className="tc-homebrew__label">Creature Type</span>
+          <input
+            aria-label="Workshop species creature type"
+            placeholder="e.g. Humanoid, Fey"
+            className="tc-homebrew__input"
+            value={draft.creatureType}
+            onChange={(e) => onChange({ ...draft, creatureType: e.target.value })}
+          />
+        </label>
+        <label className="tc-homebrew__stack" style={{ gap: 4 }}>
           <span className="tc-homebrew__label">Walk Speed (ft)</span>
           <NumberSpinner
             ariaLabel="Workshop species speed"
@@ -117,6 +130,10 @@ export function SpeciesAuthorFields({
           onChange={(e) => onChange({ ...draft, traitsText: e.target.value })}
         />
       </label>
+      <SpeciesTraitEditor
+        traits={draft.traitDetails}
+        onChange={(traitDetails) => onChange({ ...draft, traitDetails })}
+      />
     </div>
   );
 }

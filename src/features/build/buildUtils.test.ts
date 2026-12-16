@@ -30,9 +30,28 @@ const SAMPLE_PACK: HomebrewPack = {
       id: 'hb-species',
       kind: 'species',
       name: 'Skyfolk',
+      creatureType: 'Elemental',
       speed: 40,
       size: 'Medium',
-      traits: ['Windborne'],
+      traits: ['Windborne', 'Gale Reflexes'],
+      traitDetails: [
+        {
+          id: 'trait-gale-reflexes',
+          name: 'Gale Reflexes',
+          category: 'combat',
+          description: '+2 bonus to initiative.',
+          modifiers: [
+            {
+              id: 'gale-init',
+              sourceId: 'trait-gale-reflexes',
+              sourceLabel: 'Gale Reflexes',
+              target: 'initiative',
+              value: 2,
+              stacking: 'stack',
+            },
+          ],
+        },
+      ],
       modifiers: [],
     },
     {
@@ -58,13 +77,16 @@ describe('buildUtils', () => {
     expect(skyfolk).toBeDefined();
     expect(human).toBeDefined();
 
+    const baseInit = resolveCharacterStats(base).initiative;
     const withSkyfolk = applySpeciesToCharacter(base, skyfolk!);
     expect(withSkyfolk.species).toBe('Skyfolk');
     expect(resolveCharacterStats(withSkyfolk).speed.walk).toBe(40);
+    expect(resolveCharacterStats(withSkyfolk).initiative).toBe(baseInit + 2);
 
     const withHuman = applySpeciesToCharacter(withSkyfolk, human!);
     expect(withHuman.species).toBe('Human');
     expect(resolveCharacterStats(withHuman).speed.walk).toBe(30);
+    expect(resolveCharacterStats(withHuman).initiative).toBe(baseInit);
   });
 
   it('applies background ASI routing and origin feat without duplicating on switch', () => {

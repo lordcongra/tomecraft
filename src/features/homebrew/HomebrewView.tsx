@@ -27,6 +27,11 @@ export function HomebrewView() {
   const [newPackAuthor, setNewPackAuthor] = useState('Dungeon Master');
   const [adapterOpen, setAdapterOpen] = useState(false);
   const [liveModifiers, setLiveModifiers] = useState<Modifier[]>([]);
+  const [importedShorthand, setImportedShorthand] = useState<{
+    text: string;
+    name?: string;
+    nonce: number;
+  } | null>(null);
 
   const handleCreatePack = () => {
     const name = newPackName.trim();
@@ -161,12 +166,16 @@ export function HomebrewView() {
           activePack={activePack}
           liveModifiers={liveModifiers}
           onSaveEntry={addEntry}
+          onImportShorthand={(text, ruleName) =>
+            setImportedShorthand({ text, name: ruleName, nonce: Date.now() })
+          }
         />
       </div>
 
       <ModifierBuilder
         title="Stat Modifier Builder & Live Smart Preview (Attached to Workshop Entries)"
         onModifiersChange={setLiveModifiers}
+        importedShorthand={importedShorthand}
         onAddToPack={activePack ? handleAddFeatQuick : undefined}
       />
 

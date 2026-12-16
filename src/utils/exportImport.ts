@@ -273,10 +273,22 @@ export const HomebrewPackSchema: z.ZodType<HomebrewPack> = z.object({
         id: z.string().min(1),
         kind: z.literal('species'),
         name: z.string().min(1),
+        creatureType: z.string().optional(),
         speed: z.number().int().min(0),
         size: z.enum(['Small', 'Medium', 'Small or Medium']),
         darkvision: z.number().int().min(0).optional(),
         traits: z.array(z.string()),
+        traitDetails: z
+          .array(
+            z.object({
+              id: z.string().min(1),
+              name: z.string().min(1),
+              category: z.enum(['combat', 'exploration', 'roleplaying', 'general']),
+              description: z.string(),
+              modifiers: z.array(ModifierSchema),
+            }),
+          )
+          .optional(),
         description: z.string().optional(),
         modifiers: z.array(ModifierSchema),
       }),

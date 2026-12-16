@@ -114,10 +114,12 @@ export function resolveSpeciesCatalog(packs: readonly HomebrewPack[]): CatalogSp
   const homebrew: CatalogSpecies[] = collectEntriesByKind(packs, 'species').map(({ entry, pack }) => ({
     id: entry.id,
     name: entry.name,
+    creatureType: entry.creatureType,
     speed: entry.speed,
     size: entry.size,
     darkvision: entry.darkvision,
     traits: entry.traits,
+    traitDetails: entry.traitDetails,
     description: entry.description ?? '',
     modifiers: entry.modifiers,
     source: 'homebrew',
