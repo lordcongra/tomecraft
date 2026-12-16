@@ -141,4 +141,79 @@ describe('buildUtils', () => {
     expect(entry?.modifiers).toHaveLength(1);
     expect(entry?.modifiers[0].target).toBe('attackBonus');
   });
+
+  it('populates skill proficiencies, expertise, subTrait modifiers, and innate granted spells from species', () => {
+    const base = { ...createBlankCharacter(), proficientSkills: ['perception'], expertiseSkills: [], spells: [] };
+    const pack: HomebrewPack = {
+      ...SAMPLE_PACK,
+      entries: [
+        {
+          id: 'hb-wechselkind',
+          kind: 'species',
+          name: 'Wechselkind',
+          creatureType: 'Fey',
+          speed: 30,
+          size: 'Small or Medium',
+          traits: ['Intuitive Acrobat', 'Magical Savant'],
+          traitDetails: [
+            {
+              id: 'trait-acrobat',
+              name: 'Intuitive Acrobat',
+              category: 'exploration',
+              description: 'You have proficiency in Acrobatics and expertise in Stealth.',
+              modifiers: [],
+              subTraits: [
+                {
+                  id: 'sub-ward',
+                  name: 'Arcane Ward',
+                  description: '+1 bonus to AC.',
+                  actionEconomy: 'bonus-action',
+                  modifiers: [
+                    {
+                      id: 'ward-ac',
+                      sourceId: 'sub-ward',
+                      sourceLabel: 'Arcane Ward',
+                      target: 'ac',
+                      value: 1,
+                      stacking: 'stack',
+                    },
+                  ],
+                },
+              ],
+            },
+            {
+              id: 'trait-savant',
+              name: 'Magical Savant',
+              category: 'exploration',
+              description: 'You can cast Guidance and Disguise Self.',
+              modifiers: [],
+              grantedSpells: ['Guidance', 'Disguise Self', 'Guidance'],
+            },
+          ],
+          modifiers: [],
+        },
+      ],
+    };
+
+    const species = resolveSpeciesCatalog([pack]).find((s) => s.id === 'hb-wechselkind')!;
+    const applied = applySpeciesToCharacter(base, species);
+
+    expect(applied.proficientSkills).toContain('perception');
+    expect(applied.proficientSkills).toContain('acrobatics');
+    expect(applied.expertiseSkills).toContain('stealth');
+
+    const baseAc = resolveCharacterStats(base).ac;
+    expect(resolveCharacterStats(applied).ac).toBe(baseAc + 1);
+
+    expect(applied.spells).toHaveLength(2);
+    const guidance = applied.spells.find((s) => s.name === 'Guidance');
+    const disguise = applied.spells.find((s) => s.name === 'Disguise Self');
+    expect(guidance?.alwaysPrepared).toBe(true);
+    expect(guidance?.school).toBe('divination');
+    expect(disguise?.alwaysPrepared).toBe(true);
+
+    const reapplied = applySpeciesToCharacter(applied, species);
+    expect(reapplied.spells).toHaveLength(2);
+    expect(reapplied.proficientSkills.filter((s) => s === 'acrobatics')).toHaveLength(1);
+  });
 });

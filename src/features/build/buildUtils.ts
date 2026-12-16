@@ -7,6 +7,11 @@ import type {
   ResourcePool,
   ResourceTemplate,
 } from '@/types';
+import {
+  collectSkillGrantsFromModifiers,
+  collectSkillGrantsFromProse,
+  resolveInnateSpell,
+} from '@/features/build/speciesApplyUtils';
 import { buildBackgroundAsiBonuses, type BackgroundAsiChoice } from '@/utils/adapter2014';
 import type {
   CatalogBackground,
@@ -73,10 +78,15 @@ function replaceTaggedModifiers(
 }
 
 /**
- * Apply a catalog Species to a Character, updating species name, speed delta, and species modifiers.
+ * Apply a catalog Species to a Character, updating species name, speed delta, species modifiers,
+ * skill proficiencies/expertise, and innate granted spells.
  */
 export function applySpeciesToCharacter(character: Character, species: CatalogSpecies): Character {
   const speciesMods: Modifier[] = [];
+  const proficientSet = new Set(character.proficientSkills);
+  const expertiseSet = new Set(character.expertiseSkills);
+  const grantedSpellNames: string[] = [];
+
   if (species.speed !== 30) {
     speciesMods.push({
       id: `species-speed-${species.id}`,
@@ -96,6 +106,9 @@ export function applySpeciesToCharacter(character: Character, species: CatalogSp
       sourceLabel: mod.sourceLabel || species.name,
     });
   }
+  collectSkillGrantsFromModifiers(species.modifiers, proficientSet, expertiseSet);
+  collectSkillGrantsFromProse(species.description, proficientSet, expertiseSet);
+
   if (species.traitDetails) {
     for (const trait of species.traitDetails) {
       for (let j = 0; j < trait.modifiers.length; j += 1) {
@@ -107,12 +120,55 @@ export function applySpeciesToCharacter(character: Character, species: CatalogSp
           sourceLabel: mod.sourceLabel || `${species.name}: ${trait.name}`,
         });
       }
+      collectSkillGrantsFromModifiers(trait.modifiers, proficientSet, expertiseSet);
+      collectSkillGrantsFromProse(trait.description, proficientSet, expertiseSet);
+
+      if (trait.grantedSpells) {
+        grantedSpellNames.push(...trait.grantedSpells);
+      }
+
+      if (trait.subTraits) {
+        for (const sub of trait.subTraits) {
+          for (let k = 0; k < sub.modifiers.length; k += 1) {
+            const mod = sub.modifiers[k];
+            speciesMods.push({
+              ...mod,
+              id: `species-subtrait-${species.id}-${sub.id}-${k}-${mod.id}`,
+              sourceId: 'species',
+              sourceLabel: mod.sourceLabel || `${species.name}: ${sub.name}`,
+            });
+          }
+          collectSkillGrantsFromModifiers(sub.modifiers, proficientSet, expertiseSet);
+          collectSkillGrantsFromProse(sub.description, proficientSet, expertiseSet);
+        }
+      }
+    }
+  }
+
+  const nextSpells = [...character.spells];
+  const existingSpellKeys = new Set(
+    nextSpells.flatMap((s) => [s.id.toLowerCase(), s.name.toLowerCase()]),
+  );
+  for (const spellName of grantedSpellNames) {
+    const trimmed = spellName.trim();
+    if (!trimmed) continue;
+    const resolved = resolveInnateSpell(trimmed);
+    if (
+      !existingSpellKeys.has(resolved.id.toLowerCase()) &&
+      !existingSpellKeys.has(resolved.name.toLowerCase())
+    ) {
+      nextSpells.push(resolved);
+      existingSpellKeys.add(resolved.id.toLowerCase());
+      existingSpellKeys.add(resolved.name.toLowerCase());
     }
   }
 
   return {
     ...character,
     species: species.name,
+    proficientSkills: [...proficientSet],
+    expertiseSkills: [...expertiseSet],
+    spells: nextSpells,
     customModifiers: replaceTaggedModifiers(character.customModifiers, 'species', speciesMods),
   };
 }

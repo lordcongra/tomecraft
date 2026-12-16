@@ -1,9 +1,26 @@
-import type { FeatCategory, Modifier, SpeciesTraitCategory } from '@/types';
+import type {
+  ActionEconomy,
+  FeatCategory,
+  Modifier,
+  SpeciesSubTrait,
+  SpeciesTraitCategory,
+} from '@/types';
 import {
   detectMechanicsFromProse,
+  extractGrantedSpellsFromProse,
   stripMarkdownFormatting,
   type DetectedMechanics,
 } from '@/utils/homebrewMarkdownMechanics';
+import {
+  detectTraitGroupCategory,
+  inferCategoryFromTypeLabel,
+  inferFeatCategory,
+  mergeRawTrait,
+  normalizeSize,
+  slugifyId,
+  type RawSubTrait,
+  type RawTraitEntry,
+} from '@/utils/homebrewMarkdownParserUtils';
 import { parseModifierRules } from '@/utils/modifierParser';
 
 export { detectMechanicsFromProse, type DetectedMechanics };
@@ -16,6 +33,10 @@ export interface ParsedTraitBlock {
   suggestedShorthand: string[];
   modifiers: Modifier[];
   mechanicsSummary: string[];
+  subTraits?: SpeciesSubTrait[];
+  actionEconomy?: ActionEconomy;
+  grantedSpells?: string[];
+  traitTypeLabel?: string;
 }
 
 export interface ParsedHomebrewMarkdown {
@@ -33,41 +54,6 @@ export interface ParsedHomebrewMarkdown {
   suggestedShorthand: string[];
   modifiers: Modifier[];
   mechanicsSummary: string[];
-}
-
-function detectTraitGroupCategory(heading: string): SpeciesTraitCategory | null {
-  const lower = stripMarkdownFormatting(heading).toLowerCase();
-  if (/combat\s+traits?/.test(lower)) return 'combat';
-  if (/exploration\s+traits?/.test(lower)) return 'exploration';
-  if (/roleplaying\s+traits?|social\s+traits?/.test(lower)) return 'roleplaying';
-  if (/^(?:general\s+)?traits?$/.test(lower)) return 'general';
-  return null;
-}
-
-function normalizeSize(raw: string): 'Small' | 'Medium' | 'Small or Medium' | undefined {
-  const lower = raw.toLowerCase();
-  const hasSmall = lower.includes('small');
-  const hasMedium = lower.includes('medium');
-  if (hasSmall && hasMedium) return 'Small or Medium';
-  if (hasSmall) return 'Small';
-  if (hasMedium) return 'Medium';
-  return undefined;
-}
-
-function inferFeatCategory(typeLabel: string): FeatCategory {
-  const lower = typeLabel.toLowerCase();
-  if (lower.includes('origin')) return 'origin';
-  if (lower.includes('fighting')) return 'fighting-style';
-  if (lower.includes('epic')) return 'epic-boon';
-  return 'general';
-}
-
-function slugifyId(text: string, index: number): string {
-  const slug = text
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-|-$/g, '');
-  return slug ? `trait-${slug}-${index}` : `trait-${index}`;
 }
 
 /**
@@ -88,27 +74,52 @@ export function parseHomebrewMarkdown(markdown: string): ParsedHomebrewMarkdown 
   let hasTraitGroups = false;
 
   let currentCategory: SpeciesTraitCategory = 'general';
-  let activeTrait: { name: string; category: SpeciesTraitCategory; lines: string[] } | null = null;
-  const rawTraits: Array<{ name: string; category: SpeciesTraitCategory; description: string }> = [];
+  let activeTrait: {
+    name: string;
+    category: SpeciesTraitCategory;
+    fromHeading: boolean;
+    lines: string[];
+    rawLines: string[];
+    subTraits: RawSubTrait[];
+    traitTypeLabel?: string;
+  } | null = null;
+  const rawTraits: RawTraitEntry[] = [];
   const introLines: string[] = [];
+
+  const pushOrMergeTrait = (incoming: RawTraitEntry) => {
+    const match = rawTraits.find(
+      (t) => t.name.toLowerCase() === incoming.name.toLowerCase(),
+    );
+    if (match) {
+      mergeRawTrait(match, incoming);
+    } else {
+      rawTraits.push(incoming);
+    }
+  };
 
   const flushActiveTrait = () => {
     if (!activeTrait) return;
     const desc = activeTrait.lines.join(' ').trim();
+    const rawDesc = activeTrait.rawLines.join('\n').trim();
     if (activeTrait.name) {
-      rawTraits.push({
+      pushOrMergeTrait({
         name: activeTrait.name,
         category: activeTrait.category,
         description: desc,
+        rawDescription: rawDesc,
+        subTraits: activeTrait.subTraits,
+        grantedSpells: extractGrantedSpellsFromProse(rawDesc),
+        traitTypeLabel: activeTrait.traitTypeLabel,
       });
     }
     activeTrait = null;
   };
 
   for (const rawLine of lines) {
-    const trimmed = rawLine.trim();
+    const unquoted = rawLine.replace(/^\s*(?:>\s*)+/, '');
+    const trimmed = unquoted.trim();
     if (!trimmed) {
-      if (activeTrait && activeTrait.lines.length > 0) {
+      if (activeTrait && !activeTrait.fromHeading && activeTrait.lines.length > 0) {
         flushActiveTrait();
       }
       continue;
@@ -132,12 +143,19 @@ export function parseHomebrewMarkdown(markdown: string): ParsedHomebrewMarkdown 
       }
       if (name) {
         flushActiveTrait();
-        activeTrait = { name: headingText, category: currentCategory, lines: [] };
+        activeTrait = {
+          name: headingText,
+          category: currentCategory,
+          fromHeading: true,
+          lines: [],
+          rawLines: [],
+          subTraits: [],
+        };
         continue;
       }
     }
 
-    const boldGroupMatch = /^\*{2,3}([^*]+?)\*{2,3}:?$/.exec(trimmed);
+    const boldGroupMatch = /^\*{2,3}([^*]+?)\*{2,3}[.:]*$/.exec(trimmed);
     if (boldGroupMatch) {
       const groupCat = detectTraitGroupCategory(boldGroupMatch[1]);
       if (groupCat) {
@@ -151,9 +169,17 @@ export function parseHomebrewMarkdown(markdown: string): ParsedHomebrewMarkdown 
     const cleanLine = stripMarkdownFormatting(trimmed.replace(/^[-*+]\s+/, ''));
     const metaMatch = /^(Type|Creature Type|Size|Speed|Age|Darkvision)\s*:\s*(.+)$/i.exec(cleanLine);
     if (metaMatch) {
-      flushActiveTrait();
       const key = metaMatch[1].toLowerCase();
       const val = metaMatch[2].trim();
+      if (key === 'type' && activeTrait?.fromHeading) {
+        activeTrait.traitTypeLabel = val;
+        const inferredCat = inferCategoryFromTypeLabel(val);
+        if (inferredCat) {
+          activeTrait.category = inferredCat;
+        }
+        continue;
+      }
+      flushActiveTrait();
       if (key === 'type') {
         traitCategoryLabel = val;
       } else if (key === 'creature type') {
@@ -180,19 +206,53 @@ export function parseHomebrewMarkdown(markdown: string): ParsedHomebrewMarkdown 
     const inlineTraitMatch =
       /^(?:[-*+]\s+)?\*{2,3}([^*]+?)[.:]?\*{2,3}[.:]?\s+(.+)$/.exec(trimmed);
     if (inlineTraitMatch) {
+      const entryName = stripMarkdownFormatting(inlineTraitMatch[1]).replace(/[.:]+$/, '');
+      const entryDesc = stripMarkdownFormatting(inlineTraitMatch[2]);
+      if (activeTrait?.fromHeading) {
+        activeTrait.subTraits.push({
+          name: entryName,
+          rawLines: [inlineTraitMatch[2].trim()],
+        });
+        continue;
+      }
       flushActiveTrait();
-      const traitName = stripMarkdownFormatting(inlineTraitMatch[1]).replace(/[.:]+$/, '');
-      const traitDesc = stripMarkdownFormatting(inlineTraitMatch[2]);
       activeTrait = {
-        name: traitName,
+        name: entryName,
         category: currentCategory,
-        lines: [traitDesc],
+        fromHeading: false,
+        lines: [entryDesc],
+        rawLines: [inlineTraitMatch[2].trim()],
+        subTraits: [],
       };
       continue;
     }
 
+    const stubBulletMatch = /^[-*+]\s+(.+)$/.exec(trimmed);
+    if (stubBulletMatch && !activeTrait && (hasTraitGroups || currentCategory !== 'general')) {
+      const rawStub = stubBulletMatch[1].trim();
+      const stubSpells = extractGrantedSpellsFromProse(rawStub);
+      const stubName = stripMarkdownFormatting(rawStub.replace(/\s*\([^)]*\)\s*/g, ' ')).trim();
+      if (stubName) {
+        pushOrMergeTrait({
+          name: stubName,
+          category: currentCategory,
+          description: '',
+          rawDescription: '',
+          subTraits: [],
+          grantedSpells: stubSpells,
+        });
+        continue;
+      }
+    }
+
     if (activeTrait) {
-      activeTrait.lines.push(stripMarkdownFormatting(trimmed));
+      if (activeTrait.fromHeading && activeTrait.subTraits.length > 0) {
+        const lastSub = activeTrait.subTraits[activeTrait.subTraits.length - 1];
+        lastSub.rawLines.push(trimmed);
+      } else {
+        activeTrait.lines.push(stripMarkdownFormatting(trimmed));
+        activeTrait.rawLines.push(trimmed);
+      }
     } else {
       introLines.push(stripMarkdownFormatting(trimmed));
     }
@@ -212,7 +272,7 @@ export function parseHomebrewMarkdown(markdown: string): ParsedHomebrewMarkdown 
 
   const traits: ParsedTraitBlock[] = rawTraits.map((t, idx) => {
     const id = slugifyId(t.name, idx);
-    const detected = detectMechanicsFromProse(t.description);
+    const detected = detectMechanicsFromProse(t.rawDescription || t.description);
     if (detected.detectedDarkvision && !darkvision) {
       darkvision = detected.detectedDarkvision;
     }
@@ -220,16 +280,49 @@ export function parseHomebrewMarkdown(markdown: string): ParsedHomebrewMarkdown 
       sourceId: id,
       sourceLabel: t.name,
     });
-    detected.suggestedShorthand.forEach((s) => allShorthandSet.add(s));
-    detected.mechanicsSummary.forEach((s) => allSummarySet.add(s));
+    const traitShorthand = new Set(detected.suggestedShorthand);
+    const traitSummary = new Set(detected.mechanicsSummary);
+    const traitSpells = new Set([...t.grantedSpells, ...(detected.grantedSpells ?? [])]);
+
+    const subTraits: SpeciesSubTrait[] = t.subTraits.map((sub, subIdx) => {
+      const subId = `${id}-sub-${subIdx}`;
+      const subRaw = sub.rawLines.join('\n').trim();
+      const subDesc = stripMarkdownFormatting(sub.rawLines.join(' ')).trim();
+      const subDetected = detectMechanicsFromProse(subRaw);
+      if (subDetected.detectedDarkvision && !darkvision) {
+        darkvision = subDetected.detectedDarkvision;
+      }
+      const subParsed = parseModifierRules(subDetected.suggestedShorthand.join('\n'), {
+        sourceId: subId,
+        sourceLabel: `${t.name}: ${sub.name}`,
+      });
+      subDetected.suggestedShorthand.forEach((s) => traitShorthand.add(s));
+      subDetected.mechanicsSummary.forEach((s) => traitSummary.add(s));
+      subDetected.grantedSpells?.forEach((sp) => traitSpells.add(sp));
+      return {
+        id: subId,
+        name: sub.name,
+        description: subDesc,
+        modifiers: subParsed.modifiers,
+        ...(subDetected.actionEconomy ? { actionEconomy: subDetected.actionEconomy } : {}),
+      };
+    });
+
+    traitShorthand.forEach((s) => allShorthandSet.add(s));
+    traitSummary.forEach((s) => allSummarySet.add(s));
+
     return {
       id,
       name: t.name,
       category: t.category,
       description: t.description,
-      suggestedShorthand: detected.suggestedShorthand,
+      suggestedShorthand: [...traitShorthand],
       modifiers: parsed.modifiers,
-      mechanicsSummary: detected.mechanicsSummary,
+      mechanicsSummary: [...traitSummary],
+      ...(subTraits.length > 0 ? { subTraits } : {}),
+      ...(detected.actionEconomy ? { actionEconomy: detected.actionEconomy } : {}),
+      ...(traitSpells.size > 0 ? { grantedSpells: [...traitSpells] } : {}),
+      ...(t.traitTypeLabel ? { traitTypeLabel: t.traitTypeLabel } : {}),
     };
   });
 

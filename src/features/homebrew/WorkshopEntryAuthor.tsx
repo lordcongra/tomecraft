@@ -19,18 +19,21 @@ import {
   type ItemDraft,
   type SpellDraft,
 } from '@/features/homebrew/forms/SpellItemAuthorFields';
-import type { FeatCategory, HomebrewEntry, HomebrewEntryKind, HomebrewPack, Modifier } from '@/types';
+import type {
+  FeatCategory,
+  HomebrewEntry,
+  HomebrewEntryKind,
+  HomebrewPack,
+  Modifier,
+  SpeciesTraitDetail,
+} from '@/types';
+import {
+  WORKSHOP_CATEGORIES as CATEGORIES,
+  inferCategoryFromLabel,
+  mergeTraitDetails,
+  toTraitDetail,
+} from '@/features/homebrew/workshopImportUtils';
 import type { ParsedHomebrewMarkdown } from '@/utils/homebrewMarkdownParser';
-
-const CATEGORIES: ReadonlyArray<{ kind: HomebrewEntryKind; label: string }> = [
-  { kind: 'spell', label: 'Spell' },
-  { kind: 'feat', label: 'Feat' },
-  { kind: 'item', label: 'Item' },
-  { kind: 'species', label: 'Species' },
-  { kind: 'background', label: 'Background' },
-  { kind: 'class', label: 'Class' },
-  { kind: 'subclass', label: 'Subclass' },
-];
 
 export interface WorkshopEntryAuthorProps {
   activePack: HomebrewPack | null;
@@ -230,25 +233,59 @@ export function WorkshopEntryAuthor({
   };
 
   const handleImportMarkdown = (parsed: ParsedHomebrewMarkdown) => {
-    setKind(parsed.detectedKind);
-    setName(parsed.name);
-    setDescription(parsed.description);
     setStatusMsg(null);
 
-    if (parsed.detectedKind === 'species') {
+    const isAppendingTraitToSpecies =
+      kind === 'species' &&
+      name.trim().length > 0 &&
+      parsed.detectedKind === 'feat' &&
+      (parsed.traitCategoryLabel?.toLowerCase().includes('trait') ?? false);
+
+    if (isAppendingTraitToSpecies) {
+      const incomingTrait: SpeciesTraitDetail = {
+        id: `trait-${Date.now().toString(36)}-${speciesDraft.traitDetails.length}`,
+        name: parsed.name,
+        category: inferCategoryFromLabel(parsed.traitCategoryLabel),
+        description: parsed.description,
+        modifiers: parsed.modifiers,
+        ...(parsed.traitCategoryLabel ? { traitTypeLabel: parsed.traitCategoryLabel } : {}),
+      };
+      const merged = mergeTraitDetails(speciesDraft.traitDetails, [incomingTrait]);
       setSpeciesDraft({
-        creatureType: parsed.creatureType ?? 'Humanoid',
-        speed: parsed.speed ?? 30,
-        size: parsed.size ?? 'Medium',
-        darkvision: parsed.darkvision ?? 0,
-        traitsText: parsed.traits.map((t) => t.name).join(', '),
-        traitDetails: parsed.traits.map((t) => ({
-          id: t.id,
-          name: t.name,
-          category: t.category,
-          description: t.description,
-          modifiers: t.modifiers,
-        })),
+        ...speciesDraft,
+        traitsText: merged.map((t) => t.name).join(', '),
+        traitDetails: merged,
+      });
+      if (parsed.suggestedShorthand.length > 0) {
+        onImportShorthand?.(parsed.suggestedShorthand.join('\n'), parsed.name);
+      }
+      return;
+    }
+
+    const isMergingSameSpecies =
+      kind === 'species' &&
+      parsed.detectedKind === 'species' &&
+      name.trim().toLowerCase() === parsed.name.toLowerCase() &&
+      speciesDraft.traitDetails.length > 0;
+
+    setKind(parsed.detectedKind);
+    setName(parsed.name);
+    if (!isMergingSameSpecies) {
+      setDescription(parsed.description);
+    }
+
+    if (parsed.detectedKind === 'species') {
+      const mapped = parsed.traits.map(toTraitDetail);
+      const nextDetails = isMergingSameSpecies
+        ? mergeTraitDetails(speciesDraft.traitDetails, mapped)
+        : mapped;
+      setSpeciesDraft({
+        creatureType: parsed.creatureType ?? speciesDraft.creatureType ?? 'Humanoid',
+        speed: parsed.speed ?? (isMergingSameSpecies ? speciesDraft.speed : 30),
+        size: parsed.size ?? (isMergingSameSpecies ? speciesDraft.size : 'Medium'),
+        darkvision: parsed.darkvision ?? (isMergingSameSpecies ? speciesDraft.darkvision : 0),
+        traitsText: nextDetails.map((t) => t.name).join(', '),
+        traitDetails: nextDetails,
       });
     } else if (parsed.featCategory) {
       setFeatCategory(parsed.featCategory);

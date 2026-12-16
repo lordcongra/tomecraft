@@ -1,3 +1,4 @@
+import type { ActionEconomy } from '@/types';
 import { SKILL_ABILITY_MAP } from '@/utils/statResolver';
 
 const ABILITY_NAME_TO_KEY: Record<string, string> = {
@@ -106,6 +107,37 @@ export interface DetectedMechanics {
   suggestedShorthand: string[];
   mechanicsSummary: string[];
   detectedDarkvision?: number;
+  actionEconomy?: ActionEconomy;
+  grantedSpells?: string[];
+}
+
+export function detectActionEconomyFromProse(prose: string): ActionEconomy | undefined {
+  const clean = stripMarkdownFormatting(prose);
+  if (/\b(?:as\s+a|use\s+(?:a|your)|take\s+a)\s+bonus\s+action\b/i.test(clean)) {
+    return 'bonus-action';
+  }
+  if (/\b(?:as\s+a|use\s+(?:a|your))\s+reaction\b/i.test(clean)) {
+    return 'reaction';
+  }
+  if (/\b(?:as\s+an|use\s+an)\s+action\b|\btake\s+the\s+[A-Za-z]+\s+action\b/i.test(clean)) {
+    return 'action';
+  }
+  return undefined;
+}
+
+export function extractGrantedSpellsFromProse(prose: string): string[] {
+  const spells = new Set<string>();
+  const parenSpellRegex = /\(\*([A-Z][A-Za-z'\s-]+?)\*\)/g;
+  for (const match of prose.matchAll(parenSpellRegex)) {
+    const spellName = match[1].trim();
+    if (spellName) spells.add(spellName);
+  }
+  const castSpellRegex = /\bcast\s+(?:the\s+)?\*([A-Z][A-Za-z'\s-]+?)\*/g;
+  for (const match of prose.matchAll(castSpellRegex)) {
+    const spellName = match[1].trim();
+    if (spellName) spells.add(spellName);
+  }
+  return [...spells];
 }
 
 /**
@@ -213,7 +245,7 @@ export function detectMechanicsFromProse(prose: string): DetectedMechanics {
     }
   }
 
-  const bonusRegex = /([+-]\d+)\s+(?:bonus\s+)?to\s+(?:your\s+)?([a-z\s]+?)(?:\.|;|,|\band\b|\bwhile\b|\bwhen\b|$)/gi;
+  const bonusRegex = /([+-]\d+)\s+(?:bonus\s+)?to\s+(?:your\s+)?([a-z\s]+?)(?:\.|;|,|\band\b|\bwhile\b|\bwhen\b|\buntil\b|\bfor\b|$)/gi;
   for (const match of cleanProse.matchAll(bonusRegex)) {
     const val = Number.parseInt(match[1], 10);
     const target = resolveStatTargetFromProse(match[2]);
@@ -224,9 +256,25 @@ export function detectMechanicsFromProse(prose: string): DetectedMechanics {
     }
   }
 
+  const actionEconomy = detectActionEconomyFromProse(prose);
+  if (actionEconomy === 'bonus-action') {
+    summarySet.add('Action Economy: Bonus Action');
+  } else if (actionEconomy === 'reaction') {
+    summarySet.add('Action Economy: Reaction');
+  } else if (actionEconomy === 'action') {
+    summarySet.add('Action Economy: Action');
+  }
+
+  const grantedSpells = extractGrantedSpellsFromProse(prose);
+  for (const spell of grantedSpells) {
+    summarySet.add(`Granted Spell: ${spell}`);
+  }
+
   return {
     suggestedShorthand: [...shorthandSet],
     mechanicsSummary: [...summarySet],
     detectedDarkvision,
+    ...(actionEconomy ? { actionEconomy } : {}),
+    ...(grantedSpells.length > 0 ? { grantedSpells } : {}),
   };
 }

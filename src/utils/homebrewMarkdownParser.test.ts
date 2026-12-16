@@ -98,4 +98,101 @@ describe('homebrewMarkdownParser', () => {
     expect(detected.mechanicsSummary).toContain('Darkvision 120 ft.');
     expect(detected.suggestedShorthand).toContain('+1 ac');
   });
+
+  it('parses blockquoted Traditional Wechselkind Traits, multi-paragraph traits, sub-traits, and merges stubs', () => {
+    const md = `
+## Wechselkind
+*A fey-touched heritage.*
+
+- **Creature Type:** Fey
+- **Size:** Small or Medium
+- **Speed:** 30 feet
+- **Darkvision:** 60 feet
+
+> ##### Traditional Wechselkind Traits
+> ***Combat Traits:.***
+> - Creature Cover
+> - Magical Fortification
+>
+> ***Exploration Traits:.***
+> - Intuitive Acrobat
+> - Magical Savant (*Disguise Self*)
+>
+> ***Roleplaying Traits:.***
+> - Helping Hand
+
+## Creature Cover
+*Type: Heritage Trait/Combat*
+
+You can use larger allies for concealment.
+
+***Blend Behind.*** You can take the Hide action when obscured by an ally.
+
+## Magical Fortification
+*Type: Heritage Trait/Combat*
+
+Your fey ward bolsters your defenses.
+
+You have resistance to psychic damage.
+
+***Arcane Ward.*** As a Bonus Action, you gain a +1 bonus to AC until the start of your next turn.
+
+## Intuitive Acrobat
+*Type: Heritage Trait/Exploration*
+
+You have proficiency in Acrobatics.
+
+***Nimble Drop.*** Use your Reaction to reduce falling damage.
+
+## Helping Hand
+*Type: Heritage Trait/Roleplaying*
+
+You can cast *Mending* as a cantrip.
+`;
+
+    const parsed = parseHomebrewMarkdown(md);
+    expect(parsed.detectedKind).toBe('species');
+    expect(parsed.name).toBe('Wechselkind');
+    expect(parsed.traits).toHaveLength(5);
+
+    const names = parsed.traits.map((t) => t.name);
+    expect(names).toEqual([
+      'Creature Cover',
+      'Magical Fortification',
+      'Intuitive Acrobat',
+      'Magical Savant',
+      'Helping Hand',
+    ]);
+
+    const creatureCover = parsed.traits[0];
+    expect(creatureCover.category).toBe('combat');
+    expect(creatureCover.traitTypeLabel).toBe('Heritage Trait/Combat');
+    expect(creatureCover.subTraits).toHaveLength(1);
+    expect(creatureCover.subTraits?.[0].name).toBe('Blend Behind');
+    expect(creatureCover.subTraits?.[0].actionEconomy).toBe('action');
+
+    const fortification = parsed.traits[1];
+    expect(fortification.category).toBe('combat');
+    expect(fortification.description).toContain('Your fey ward bolsters your defenses.');
+    expect(fortification.description).toContain('You have resistance to psychic damage.');
+    expect(fortification.suggestedShorthand).toContain('resistance psychic');
+    expect(fortification.subTraits).toHaveLength(1);
+    expect(fortification.subTraits?.[0].name).toBe('Arcane Ward');
+    expect(fortification.subTraits?.[0].actionEconomy).toBe('bonus-action');
+    expect(fortification.subTraits?.[0].modifiers.some((m) => m.target === 'ac' && m.value === 1)).toBe(true);
+
+    const acrobat = parsed.traits[2];
+    expect(acrobat.category).toBe('exploration');
+    expect(acrobat.suggestedShorthand).toContain('proficiency acrobatics');
+    expect(acrobat.subTraits?.[0].name).toBe('Nimble Drop');
+    expect(acrobat.subTraits?.[0].actionEconomy).toBe('reaction');
+
+    const savant = parsed.traits[3];
+    expect(savant.category).toBe('exploration');
+    expect(savant.grantedSpells).toEqual(['Disguise Self']);
+
+    const helpingHand = parsed.traits[4];
+    expect(helpingHand.category).toBe('roleplaying');
+    expect(helpingHand.grantedSpells).toEqual(['Mending']);
+  });
 });

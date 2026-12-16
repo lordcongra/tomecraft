@@ -1,7 +1,7 @@
 import type { Item } from '@/types/equipment';
 import type { Modifier } from '@/types/modifiers';
 import type { ResourcePool } from '@/types/resources';
-import type { AbilityKey, FeatCategory } from '@/types/rules2024';
+import type { AbilityKey, ActionEconomy, FeatCategory } from '@/types/rules2024';
 import type { Spell } from '@/types/spells';
 
 export type HomebrewEntryKind =
@@ -17,12 +17,24 @@ export type ResourceTemplate = Omit<ResourcePool, 'current'>;
 
 export type SpeciesTraitCategory = 'combat' | 'exploration' | 'roleplaying' | 'general';
 
+export interface SpeciesSubTrait {
+  id: string;
+  name: string;
+  description: string;
+  modifiers: Modifier[];
+  actionEconomy?: ActionEconomy;
+}
+
 export interface SpeciesTraitDetail {
   id: string;
   name: string;
   category: SpeciesTraitCategory;
   description: string;
   modifiers: Modifier[];
+  subTraits?: SpeciesSubTrait[];
+  actionEconomy?: ActionEconomy;
+  grantedSpells?: string[];
+  traitTypeLabel?: string;
 }
 
 /**
