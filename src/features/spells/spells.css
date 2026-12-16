@@ -1,0 +1,121 @@
+/* Spellbook Feature */
+
+.tc-spells {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.tc-spells__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.tc-spells__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: 16px;
+}
+
+.tc-spells__stack {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.tc-spells__slot-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+  gap: 10px;
+}
+
+.tc-spells__slot-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px;
+  border-radius: var(--radius-sm);
+  background-color: var(--row-odd);
+  border: 1px solid var(--border-subtle);
+}
+
+.tc-spells__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px;
+  border-radius: var(--radius-sm);
+  background-color: var(--row-odd);
+  border: 1px solid var(--border-subtle);
+}
+
+.tc-spells__spell-main {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1;
+  min-width: 220px;
+}
+
+.tc-spells__icon-box {
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-subtle);
+  overflow: hidden;
+  background-color: var(--row-even);
+  flex-shrink: 0;
+}
+
+.tc-spells__icon-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.tc-spells__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.tc-spells__input,
+.tc-spells__select,
+.tc-spells__textarea {
+  width: 100%;
+  padding: 7px 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-subtle);
+  background-color: var(--row-even);
+  color: var(--text-main);
+  font-family: var(--font-sans);
+  font-size: 0.875rem;
+}
+
+.tc-spells__input:focus,
+.tc-spells__select:focus,
+.tc-spells__textarea:focus {
+  outline: 1px solid var(--primary);
+  border-color: var(--primary);
+}
+
+.tc-spells__field-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 8px;
+}
+
+.tc-spells__muted {
+  font-size: 0.8125rem;
+  color: var(--text-muted);
+}
+
+.tc-spells__file-input {
+  display: none;
+}

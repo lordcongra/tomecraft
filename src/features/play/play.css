@@ -1,0 +1,314 @@
+/* Active Play Feature */
+
+.tc-play {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.tc-play-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.tc-play-identity {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.tc-play-identity__name {
+  font-size: 1.5rem;
+  color: var(--primary);
+}
+
+.tc-play-identity__sub {
+  font-size: 0.875rem;
+  color: var(--text-muted);
+}
+
+.tc-play-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.tc-play-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 16px;
+}
+
+/* Vitals Bar */
+.tc-vitals {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.tc-vitals__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.tc-vitals__hp-display {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+
+.tc-vitals__hp-value {
+  font-family: var(--font-mono);
+  font-size: 1.5rem;
+  font-weight: 700;
+  color: var(--text-main);
+}
+
+.tc-vitals__hp-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.tc-vitals__input {
+  width: 76px;
+  padding: 5px 8px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-subtle);
+  background-color: var(--row-even);
+  color: var(--text-main);
+  font-family: var(--font-mono);
+  font-size: 0.875rem;
+}
+
+.tc-vitals__stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-subtle);
+  background-color: var(--row-even);
+}
+
+.tc-vitals__stepper-val {
+  font-family: var(--font-mono);
+  font-weight: 700;
+  min-width: 24px;
+  text-align: center;
+}
+
+.tc-vitals__conditions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.tc-vitals__cond-btn {
+  padding: 3px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--border-subtle);
+  background-color: var(--row-even);
+  color: var(--text-muted);
+  font-size: 0.75rem;
+}
+
+.tc-vitals__cond-btn--active {
+  border-color: var(--semantic-danger);
+  background-color: rgba(209, 91, 91, 0.16);
+  color: var(--semantic-danger);
+  font-weight: 600;
+}
+
+.tc-vitals__rests {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Conditional Toggles */
+.tc-toggles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.tc-toggle-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--border-subtle);
+  background-color: var(--row-odd);
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+
+.tc-toggle-pill--active {
+  border-color: var(--primary);
+  background-color: rgba(212, 163, 89, 0.15);
+  color: var(--primary);
+  font-weight: 600;
+}
+
+/* Pinned Quick-Bar & Economy Tabs */
+.tc-pinned-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  border-radius: var(--radius-md);
+  background-color: var(--panel-bg);
+  border: 1px solid var(--border-strong);
+}
+
+.tc-pinned-bar__label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--primary);
+  font-weight: 600;
+  margin-right: 4px;
+}
+
+.tc-economy-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  border-bottom: 1px solid var(--border-subtle);
+  padding-bottom: 10px;
+}
+
+/* Weapon Row */
+.tc-weapon-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.tc-weapon-row {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background-color: var(--row-odd);
+  border: 1px solid var(--border-subtle);
+}
+
+.tc-weapon-row__main {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.tc-weapon-row__title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+}
+
+.tc-weapon-row__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.tc-weapon-row__mastery-tip {
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  background-color: var(--row-even);
+  border: 1px solid var(--border-strong);
+  font-size: 0.8125rem;
+  color: var(--text-main);
+}
+
+/* Resource Tracker */
+.tc-resource-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.tc-resource-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  background-color: var(--row-odd);
+  border: 1px solid var(--border-subtle);
+}
+
+.tc-resource-row__info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.tc-resource-row__name {
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.tc-resource-row__controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.tc-resource-row__count {
+  font-family: var(--font-mono);
+  font-weight: 700;
+  min-width: 48px;
+  text-align: center;
+}
+
+/* Skills & Saves Grid */
+.tc-passive-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 8px;
+}
+
+.tc-passive-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: var(--radius-sm);
+  background-color: var(--row-odd);
+  border: 1px solid var(--border-subtle);
+}
+
+.tc-passive-row__name {
+  font-size: 0.8125rem;
+  color: var(--text-main);
+}
+
+.tc-passive-row__actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}

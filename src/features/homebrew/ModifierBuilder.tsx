@@ -1,0 +1,252 @@
+import { useMemo, useState } from 'react';
+import { Plus, Sparkles } from 'lucide-react';
+import { Badge, Button, Card, StatChip } from '@/components/ui';
+import { useCharacterStore } from '@/store/useCharacterStore';
+import type { Modifier, StackingRule, StatTarget } from '@/types';
+import { parseModifierRules } from '@/utils/modifierParser';
+import { resolveCharacterStats } from '@/utils/statResolver';
+import '@/features/homebrew/homebrew.css';
+
+export interface ModifierBuilderProps {
+  onAddToPack?: (name: string, description: string, modifiers: Modifier[]) => void;
+}
+
+const TARGET_OPTIONS: ReadonlyArray<{ value: StatTarget; label: string }> = [
+  { value: 'ac', label: 'AC' },
+  { value: 'maxHp', label: 'Max HP' },
+  { value: 'initiative', label: 'Initiative' },
+  { value: 'speed.walk', label: 'Walk Speed' },
+  { value: 'attackBonus', label: 'Attack Bonus' },
+  { value: 'damageBonus', label: 'Damage Bonus' },
+  { value: 'spellSaveDc', label: 'Spell Save DC' },
+  { value: 'spellAttackBonus', label: 'Spell Attack' },
+  { value: 'save.str', label: 'STR Save' },
+  { value: 'save.dex', label: 'DEX Save' },
+  { value: 'save.con', label: 'CON Save' },
+  { value: 'skill.perception', label: 'Perception' },
+  { value: 'skill.stealth', label: 'Stealth' },
+];
+
+const QUICK_TAGS: ReadonlyArray<string> = [
+  '+1 ac while armored',
+  '+2 damageBonus while raging',
+  'advantage initiative',
+  'resistance fire',
+  '+10 speed.walk',
+];
+
+export function ModifierBuilder({ onAddToPack }: ModifierBuilderProps) {
+  const characters = useCharacterStore((s) => s.characters);
+  const activeCharacterId = useCharacterStore((s) => s.activeCharacterId);
+  const upsertCharacter = useCharacterStore((s) => s.upsertCharacter);
+
+  const activeCharacter = useMemo(
+    () => characters.find((c) => c.id === activeCharacterId) ?? null,
+    [characters, activeCharacterId],
+  );
+
+  const [ruleName, setRuleName] = useState('Arcane Ward');
+  const [shorthand, setShorthand] = useState('+1 ac\n+2 initiative');
+  const [tagTarget, setTagTarget] = useState<StatTarget>('ac');
+  const [tagStacking, setTagStacking] = useState<StackingRule>('stack');
+  const [tagValue, setTagValue] = useState('1');
+  const [tagCondition, setTagCondition] = useState('');
+
+  const parsed = useMemo(
+    () =>
+      parseModifierRules(shorthand, {
+        sourceId: `hb-${ruleName.toLowerCase().replace(/\s+/g, '-') || 'custom'}`,
+        sourceLabel: ruleName.trim() || 'Homebrew Rule',
+      }),
+    [shorthand, ruleName],
+  );
+
+  const previewDeltas = useMemo(() => {
+    if (!activeCharacter) return [];
+    const baseStats = resolveCharacterStats(activeCharacter);
+    const simulatedStats = resolveCharacterStats({
+      ...activeCharacter,
+      customModifiers: [...activeCharacter.customModifiers, ...parsed.modifiers],
+    });
+
+    const checks: Array<{ label: string; before: number; after: number }> = [
+      { label: 'AC', before: baseStats.ac, after: simulatedStats.ac },
+      { label: 'Max HP', before: baseStats.maxHp, after: simulatedStats.maxHp },
+      { label: 'Initiative', before: baseStats.initiative, after: simulatedStats.initiative },
+      { label: 'Walk Speed', before: baseStats.speed.walk, after: simulatedStats.speed.walk },
+      { label: 'Spell DC', before: baseStats.spellSaveDc, after: simulatedStats.spellSaveDc },
+      { label: 'Spell Atk', before: baseStats.spellAttackBonus, after: simulatedStats.spellAttackBonus },
+    ];
+
+    return checks.filter((item) => item.before !== item.after);
+  }, [activeCharacter, parsed.modifiers]);
+
+  const appendTagClause = () => {
+    const condSuffix = tagCondition.trim() ? ` while ${tagCondition.trim()}` : '';
+    let clause = '';
+    if (tagStacking === 'advantage' || tagStacking === 'disadvantage') {
+      clause = `${tagStacking} ${tagTarget}${condSuffix}`;
+    } else if (tagStacking === 'override') {
+      clause = `override ${tagTarget} ${Number.parseInt(tagValue, 10) || 0}${condSuffix}`;
+    } else {
+      const val = Number.parseInt(tagValue, 10) || 0;
+      const prefix = tagStacking === 'highest' ? 'highest ' : '';
+      clause = `${prefix}${val >= 0 ? `+${val}` : val} ${tagTarget}${condSuffix}`;
+    }
+    setShorthand((prev) => (prev.trim() ? `${prev.trim()}\n${clause}` : clause));
+  };
+
+  const handleApplyToCharacter = () => {
+    if (!activeCharacter || parsed.modifiers.length === 0) return;
+    const stamp = Date.now().toString(36);
+    const stamped = parsed.modifiers.map((m, idx) => ({ ...m, id: `${m.id}-${stamp}-${idx}` }));
+    upsertCharacter({
+      ...activeCharacter,
+      customModifiers: [...activeCharacter.customModifiers, ...stamped],
+    });
+  };
+
+  return (
+    <Card title="Modifier Builder & Live Smart Preview">
+      <div className="tc-homebrew__stack">
+        <label className="tc-homebrew__stack" style={{ gap: 4 }}>
+          <span className="tc-homebrew__label">Rule / Feat Name</span>
+          <input
+            aria-label="Modifier rule name"
+            className="tc-homebrew__input"
+            value={ruleName}
+            onChange={(e) => setRuleName(e.target.value)}
+          />
+        </label>
+
+        <div className="tc-homebrew__actions">
+          <select
+            aria-label="Modifier target"
+            className="tc-homebrew__select"
+            style={{ width: 'auto', flex: 1 }}
+            value={tagTarget}
+            onChange={(e) => setTagTarget(e.target.value as StatTarget)}
+          >
+            {TARGET_OPTIONS.map((opt) => (
+              <option key={opt.value} value={opt.value}>
+                {opt.label}
+              </option>
+            ))}
+          </select>
+          <select
+            aria-label="Modifier stacking"
+            className="tc-homebrew__select"
+            style={{ width: 'auto' }}
+            value={tagStacking}
+            onChange={(e) => setTagStacking(e.target.value as StackingRule)}
+          >
+            <option value="stack">Stack</option>
+            <option value="highest">Highest</option>
+            <option value="override">Override</option>
+            <option value="advantage">Advantage</option>
+            <option value="disadvantage">Disadvantage</option>
+          </select>
+          {tagStacking !== 'advantage' && tagStacking !== 'disadvantage' && (
+            <input
+              aria-label="Modifier value"
+              type="number"
+              className="tc-homebrew__input"
+              style={{ width: 72 }}
+              value={tagValue}
+              onChange={(e) => setTagValue(e.target.value)}
+            />
+          )}
+          <input
+            aria-label="Optional condition"
+            placeholder="Condition (e.g. armored)"
+            className="tc-homebrew__input"
+            style={{ width: 150 }}
+            value={tagCondition}
+            onChange={(e) => setTagCondition(e.target.value)}
+          />
+          <Button size="sm" onClick={appendTagClause}>
+            <Plus size={14} aria-hidden="true" />
+            <span>Add Tag</span>
+          </Button>
+        </div>
+
+        <div className="tc-homebrew__pills">
+          {QUICK_TAGS.map((tag) => (
+            <Button
+              key={tag}
+              size="sm"
+              variant="ghost"
+              onClick={() => setShorthand((prev) => (prev.trim() ? `${prev.trim()}\n${tag}` : tag))}
+            >
+              {tag}
+            </Button>
+          ))}
+        </div>
+
+        <textarea
+          aria-label="Modifier shorthand rules"
+          className="tc-homebrew__textarea"
+          value={shorthand}
+          onChange={(e) => setShorthand(e.target.value)}
+          placeholder="e.g. +1 ac while armored"
+        />
+
+        <div className="tc-homebrew__preview">
+          <div className="tc-homebrew__actions" style={{ justifyContent: 'space-between' }}>
+            <strong>Live Smart Preview ({activeCharacter ? activeCharacter.name : 'No Character'})</strong>
+            <Badge tone="primary">{parsed.modifiers.length} modifier(s)</Badge>
+          </div>
+          {parsed.summary.length > 0 && (
+            <div className="tc-homebrew__pills">
+              {parsed.summary.map((line, i) => (
+                <Badge key={i} tone="success">
+                  {line}
+                </Badge>
+              ))}
+            </div>
+          )}
+          {parsed.unrecognized.length > 0 && (
+            <p className="tc-homebrew__error">Unrecognized: {parsed.unrecognized.join('; ')}</p>
+          )}
+          {previewDeltas.length > 0 ? (
+            <div className="tc-homebrew__pills">
+              {previewDeltas.map((delta) => (
+                <StatChip
+                  key={delta.label}
+                  label={delta.label}
+                  value={`${delta.before} → ${delta.after}`}
+                  sublabel={delta.after > delta.before ? `+${delta.after - delta.before}` : `${delta.after - delta.before}`}
+                />
+              ))}
+            </div>
+          ) : (
+            <p className="tc-homebrew__muted">No immediate stat delta on active character (may be conditional).</p>
+          )}
+        </div>
+
+        <div className="tc-homebrew__actions">
+          <Button
+            size="sm"
+            variant="primary"
+            disabled={!activeCharacter || parsed.modifiers.length === 0}
+            onClick={handleApplyToCharacter}
+          >
+            <Sparkles size={14} aria-hidden="true" />
+            <span>Apply to Active Character</span>
+          </Button>
+          {onAddToPack && (
+            <Button
+              size="sm"
+              variant="secondary"
+              disabled={!ruleName.trim() || parsed.modifiers.length === 0}
+              onClick={() => onAddToPack(ruleName.trim(), parsed.summary.join('; '), parsed.modifiers)}
+            >
+              <Plus size={14} aria-hidden="true" />
+              <span>Save Feat to Active Pack</span>
+            </Button>
+          )}
+        </div>
+      </div>
+    </Card>
+  );
+}

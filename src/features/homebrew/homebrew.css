@@ -1,0 +1,111 @@
+/* Homebrew Studio Feature */
+
+.tc-homebrew {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.tc-homebrew__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.tc-homebrew__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: 16px;
+}
+
+.tc-homebrew__stack {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.tc-homebrew__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  background-color: var(--row-odd);
+  border: 1px solid var(--border-subtle);
+}
+
+.tc-homebrew__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.tc-homebrew__input,
+.tc-homebrew__select,
+.tc-homebrew__textarea {
+  width: 100%;
+  padding: 7px 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-subtle);
+  background-color: var(--row-even);
+  color: var(--text-main);
+  font-family: var(--font-sans);
+  font-size: 0.875rem;
+}
+
+.tc-homebrew__textarea {
+  font-family: var(--font-mono);
+  min-height: 86px;
+  resize: vertical;
+}
+
+.tc-homebrew__input:focus,
+.tc-homebrew__select:focus,
+.tc-homebrew__textarea:focus {
+  outline: 1px solid var(--primary);
+  border-color: var(--primary);
+}
+
+.tc-homebrew__label {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.tc-homebrew__muted {
+  font-size: 0.8125rem;
+  color: var(--text-muted);
+}
+
+.tc-homebrew__error {
+  font-size: 0.8125rem;
+  color: var(--semantic-danger);
+}
+
+.tc-homebrew__success {
+  font-size: 0.8125rem;
+  color: var(--semantic-success);
+}
+
+.tc-homebrew__preview {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  border-radius: var(--radius-sm);
+  background-color: var(--row-even);
+  border: 1px solid var(--border-strong);
+}
+
+.tc-homebrew__pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}

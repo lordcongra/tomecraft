@@ -1,0 +1,119 @@
+/* Inventory & Equipment Feature */
+
+.tc-inventory {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.tc-inventory__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.tc-inventory__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: 16px;
+}
+
+.tc-inventory__stack {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.tc-inventory__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px;
+  border-radius: var(--radius-sm);
+  background-color: var(--row-odd);
+  border: 1px solid var(--border-subtle);
+}
+
+.tc-inventory__item-main {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1;
+  min-width: 220px;
+}
+
+.tc-inventory__art-box {
+  width: 44px;
+  height: 44px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-subtle);
+  overflow: hidden;
+  background-color: var(--row-even);
+  flex-shrink: 0;
+}
+
+.tc-inventory__art-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.tc-inventory__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.tc-inventory__field-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(135px, 1fr));
+  gap: 8px;
+}
+
+.tc-inventory__currency {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(56px, 1fr));
+  gap: 8px;
+}
+
+.tc-inventory__input,
+.tc-inventory__select,
+.tc-inventory__textarea {
+  width: 100%;
+  padding: 7px 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-subtle);
+  background-color: var(--row-even);
+  color: var(--text-main);
+  font-family: var(--font-sans);
+  font-size: 0.875rem;
+}
+
+.tc-inventory__input:focus,
+.tc-inventory__select:focus,
+.tc-inventory__textarea:focus {
+  outline: 1px solid var(--primary);
+  border-color: var(--primary);
+}
+
+.tc-inventory__label {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.tc-inventory__muted {
+  font-size: 0.8125rem;
+  color: var(--text-muted);
+}
+
+.tc-inventory__file-input {
+  display: none;
+}

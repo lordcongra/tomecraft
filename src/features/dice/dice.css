@@ -1,0 +1,155 @@
+/* Dice Tray */
+
+.tc-dice-fab {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  z-index: 40;
+  box-shadow: var(--shadow-panel);
+}
+
+.tc-dice-tray {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  z-index: 45;
+  width: min(380px, calc(100vw - 32px));
+  max-height: 75vh;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px;
+  background-color: var(--panel-bg);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-panel);
+}
+
+.tc-dice-tray__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.tc-dice-tray__title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-serif);
+  font-size: 1rem;
+  color: var(--primary);
+}
+
+.tc-dice-tray__actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.tc-dice-tray__form {
+  display: flex;
+  gap: 8px;
+}
+
+.tc-dice-tray__input {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-subtle);
+  background-color: var(--row-even);
+  color: var(--text-main);
+  font-family: var(--font-mono);
+  font-size: 0.875rem;
+}
+
+.tc-dice-tray__modes {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+
+.tc-dice-tray__presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.tc-dice-tray__error {
+  font-size: 0.75rem;
+  color: var(--semantic-danger);
+}
+
+.tc-dice-tray__history {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  overflow-y: auto;
+  max-height: 280px;
+  padding-right: 2px;
+}
+
+.tc-dice-tray__empty {
+  padding: 16px 8px;
+  text-align: center;
+  font-size: 0.8125rem;
+  color: var(--text-muted);
+}
+
+.tc-dice-entry {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  padding: 8px 10px;
+  text-align: left;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-subtle);
+  background-color: var(--row-odd);
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.tc-dice-entry:hover {
+  border-color: var(--primary);
+  background-color: var(--row-even);
+}
+
+.tc-dice-entry__meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.tc-dice-entry__label {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--text-main);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tc-dice-entry__detail {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+
+.tc-dice-entry__total {
+  font-family: var(--font-mono);
+  font-size: 1.125rem;
+  font-weight: 700;
+  color: var(--primary);
+  flex-shrink: 0;
+}
+
+.tc-dice-entry__total--crit {
+  color: var(--semantic-success);
+}
+
+.tc-dice-entry__total--fumble {
+  color: var(--semantic-danger);
+}

@@ -1,0 +1,33 @@
+:root {
+  /* Core Surfaces (Obsidian & Parchment) */
+  --bg: #0f0e13;
+  --panel-bg: #18161f;
+  --row-odd: #1d1b25;
+  --row-even: #15131b;
+
+  /* Text */
+  --text-main: #ebe4d5;
+  --text-muted: #9e9689;
+
+  /* Brand & Accents */
+  --primary: #d4a359;
+  --secondary: #7c6ba8;
+
+  /* Semantic Feedback */
+  --semantic-success: #4ea874;
+  --semantic-danger: #d15b5b;
+  --semantic-warning: #d99b43;
+
+  /* Borders & Elevation */
+  --border-subtle: rgba(235, 228, 213, 0.1);
+  --border-strong: rgba(212, 163, 89, 0.35);
+  --shadow-panel: 0 8px 24px rgba(0, 0, 0, 0.45);
+
+  /* Typography & Radii */
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-serif: 'Cinzel', 'Georgia', 'Times New Roman', serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+}
