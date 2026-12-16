@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import type { Character, HomebrewPack } from '@/types';
+import { createHomebrewPackSchema } from '@/utils/homebrewSchemas';
 
 const AbilityKeySchema = z.enum(['str', 'dex', 'con', 'int', 'wis', 'cha']);
 const WeaponMasterySchema = z.enum([
@@ -244,94 +245,13 @@ export const CharacterSchema: z.ZodType<Character> = z.object({
   updatedAt: z.string(),
 });
 
-export const HomebrewPackSchema: z.ZodType<HomebrewPack> = z.object({
-  id: z.string().min(1),
-  name: z.string().min(1),
-  version: z.string().min(1),
-  author: z.string(),
-  ruleset: z.enum(['2024', '2014-adapted']),
-  entries: z.array(
-    z.discriminatedUnion('kind', [
-      z.object({
-        id: z.string().min(1),
-        kind: z.literal('feat'),
-        name: z.string().min(1),
-        category: FeatCategorySchema.optional(),
-        description: z.string(),
-        modifiers: z.array(ModifierSchema),
-      }),
-      z.object({
-        id: z.string().min(1),
-        kind: z.literal('item'),
-        name: z.string().min(1),
-        item: ItemSchema,
-      }),
-      z.object({
-        id: z.string().min(1),
-        kind: z.literal('spell'),
-        name: z.string().min(1),
-        spell: SpellSchema,
-      }),
-      z.object({
-        id: z.string().min(1),
-        kind: z.literal('species'),
-        name: z.string().min(1),
-        creatureType: z.string().optional(),
-        speed: z.number().int().min(0),
-        size: z.enum(['Small', 'Medium', 'Small or Medium']),
-        darkvision: z.number().int().min(0).optional(),
-        traits: z.array(z.string()),
-        traitDetails: z
-          .array(
-            z.object({
-              id: z.string().min(1),
-              name: z.string().min(1),
-              category: z.enum(['combat', 'exploration', 'roleplaying', 'general']),
-              description: z.string(),
-              modifiers: z.array(ModifierSchema),
-            }),
-          )
-          .optional(),
-        description: z.string().optional(),
-        modifiers: z.array(ModifierSchema),
-      }),
-      z.object({
-        id: z.string().min(1),
-        kind: z.literal('background'),
-        name: z.string().min(1),
-        abilityOptions: z.array(AbilityKeySchema),
-        originFeatId: z.string().optional(),
-        originFeatName: z.string(),
-        skillProficiencies: z.array(z.string()),
-        toolProficiency: z.string().optional(),
-        description: z.string().optional(),
-        modifiers: z.array(ModifierSchema),
-      }),
-      z.object({
-        id: z.string().min(1),
-        kind: z.literal('class'),
-        name: z.string().min(1),
-        hitDie: z.union([z.literal(6), z.literal(8), z.literal(10), z.literal(12)]),
-        savingThrows: z.tuple([AbilityKeySchema, AbilityKeySchema]),
-        primaryAbilities: z.array(AbilityKeySchema),
-        spellcastingAbility: AbilityKeySchema.optional(),
-        weaponMasteryCount: z.number().int().min(0).optional(),
-        resourceTemplates: z.array(ResourceTemplateSchema),
-        description: z.string().optional(),
-      }),
-      z.object({
-        id: z.string().min(1),
-        kind: z.literal('subclass'),
-        name: z.string().min(1),
-        parentClassId: z.string().min(1),
-        description: z.string(),
-        modifiers: z.array(ModifierSchema),
-        resourceTemplates: z.array(ResourceTemplateSchema).optional(),
-      }),
-    ]),
-  ),
-  createdAt: z.string(),
-  updatedAt: z.string(),
+export const HomebrewPackSchema: z.ZodType<HomebrewPack> = createHomebrewPackSchema({
+  AbilityKeySchema,
+  FeatCategorySchema,
+  ModifierSchema,
+  ResourceTemplateSchema,
+  ItemSchema,
+  SpellSchema,
 });
 
 export type ParseResult<T> = { ok: true; data: T } | { ok: false; error: string };

@@ -1,6 +1,8 @@
 import { Button, NumberSpinner } from '@/components/ui';
-import { SRD_WEAPON_MASTERIES } from '@/data';
+import { SRD_CLASSES, SRD_WEAPON_MASTERIES } from '@/data';
 import type { ItemKind, Spell, StandardSpellSchool, WeaponMastery } from '@/types';
+
+const SPELLCASTING_CLASSES = SRD_CLASSES.filter((cls) => Boolean(cls.spellcastingAbility));
 
 const SPELL_SCHOOLS: ReadonlyArray<StandardSpellSchool> = [
   'abjuration',
@@ -31,6 +33,7 @@ export interface SpellDraft {
   concentration: boolean;
   ritual: boolean;
   alwaysPrepared: boolean;
+  classes: string[];
 }
 
 export interface ItemDraft {
@@ -49,6 +52,14 @@ interface SpellAuthorFieldsProps {
 
 export function SpellAuthorFields({ draft, onChange }: SpellAuthorFieldsProps) {
   const isCustomSchool = !SPELL_SCHOOLS.includes(draft.school as StandardSpellSchool);
+
+  const toggleClass = (classId: string) => {
+    const exists = draft.classes.includes(classId);
+    const next = exists
+      ? draft.classes.filter((c) => c !== classId)
+      : [...draft.classes, classId];
+    onChange({ ...draft, classes: next });
+  };
 
   return (
     <div className="tc-homebrew__stack">
@@ -119,6 +130,28 @@ export function SpellAuthorFields({ draft, onChange }: SpellAuthorFieldsProps) {
             onChange={(e) => onChange({ ...draft, range: e.target.value })}
           />
         </label>
+      </div>
+      <div className="tc-homebrew__stack" style={{ gap: 4 }}>
+        <span className="tc-homebrew__label">Class Spell Lists</span>
+        <div className="tc-homebrew__pills" role="group" aria-label="Spell class lists">
+          {SPELLCASTING_CLASSES.map((cls) => {
+            const checked = draft.classes.includes(cls.id);
+            return (
+              <label
+                key={cls.id}
+                className="tc-homebrew__checkbox-pill"
+                data-checked={checked ? 'true' : 'false'}
+              >
+                <input
+                  type="checkbox"
+                  checked={checked}
+                  onChange={() => toggleClass(cls.id)}
+                />
+                <span>{cls.name}</span>
+              </label>
+            );
+          })}
+        </div>
       </div>
       <div className="tc-homebrew__actions">
         <Button
@@ -225,6 +258,28 @@ export function ItemAuthorFields({ draft, onChange }: ItemAuthorFieldsProps) {
             </label>
           </>
         )}
+      </div>
+      <div className="tc-homebrew__stack" style={{ gap: 4 }}>
+        <span className="tc-homebrew__label">Class Spell Lists</span>
+        <div className="tc-homebrew__pills" role="group" aria-label="Spell class lists">
+          {SPELLCASTING_CLASSES.map((cls) => {
+            const checked = draft.classes.includes(cls.id);
+            return (
+              <label
+                key={cls.id}
+                className="tc-homebrew__checkbox-pill"
+                data-checked={checked ? 'true' : 'false'}
+              >
+                <input
+                  type="checkbox"
+                  checked={checked}
+                  onChange={() => toggleClass(cls.id)}
+                />
+                <span>{cls.name}</span>
+              </label>
+            );
+          })}
+        </div>
       </div>
       <div className="tc-homebrew__actions">
         <Button

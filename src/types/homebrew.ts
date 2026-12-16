@@ -19,6 +19,8 @@ export interface LevelFeature {
   level: number;
   name: string;
   description: string;
+  spellGrants?: TraitSpellGrant[];
+  choices?: TraitChoiceGrant[];
 }
 
 export type SpeciesTraitCategory = 'combat' | 'exploration' | 'roleplaying' | 'general';
@@ -112,6 +114,8 @@ export type HomebrewEntry =
       category?: FeatCategory;
       description: string;
       modifiers: Modifier[];
+      spellGrants?: TraitSpellGrant[];
+      choices?: TraitChoiceGrant[];
     }
   | {
       id: string;
@@ -149,6 +153,8 @@ export type HomebrewEntry =
       toolProficiency?: string;
       description?: string;
       modifiers: Modifier[];
+      spellGrants?: TraitSpellGrant[];
+      choices?: TraitChoiceGrant[];
     }
   | {
       id: string;

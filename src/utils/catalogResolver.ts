@@ -43,6 +43,8 @@ export interface CatalogBackground extends CatalogMeta {
   toolProficiency?: string;
   description: string;
   modifiers: Modifier[];
+  spellGrants?: TraitSpellGrant[];
+  choices?: TraitChoiceGrant[];
 }
 
 export interface CatalogClass extends CatalogMeta {
@@ -153,6 +155,8 @@ export function resolveBackgroundCatalog(packs: readonly HomebrewPack[]): Catalo
       toolProficiency: entry.toolProficiency,
       description: entry.description ?? '',
       modifiers: entry.modifiers,
+      spellGrants: entry.spellGrants,
+      choices: entry.choices,
       source: 'homebrew',
       packId: pack.id,
       packName: pack.name,
@@ -230,6 +234,8 @@ export function resolveFeatCatalog(
     category: entry.category ?? 'general',
     description: entry.description,
     modifiers: entry.modifiers,
+    spellGrants: entry.spellGrants,
+    choices: entry.choices,
     source: 'homebrew',
     packId: pack.id,
     packName: pack.name,

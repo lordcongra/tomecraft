@@ -119,3 +119,23 @@
 .tc-homebrew__file-input {
   display: none;
 }
+
+.tc-homebrew__checkbox-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-subtle);
+  background-color: var(--row-even);
+  color: var(--text-main);
+  font-size: 0.8125rem;
+  cursor: pointer;
+  user-select: none;
+}
+
+.tc-homebrew__checkbox-pill[data-checked='true'] {
+  border-color: var(--primary);
+  background-color: var(--row-odd);
+  font-weight: 600;
+}

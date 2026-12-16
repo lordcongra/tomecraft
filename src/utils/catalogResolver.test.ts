@@ -144,4 +144,81 @@ describe('catalogResolver', () => {
     const items = resolveItemCatalog([customPack]);
     expect(items.some((i) => i.id === 'starlight-blade' && i.source === 'homebrew')).toBe(true);
   });
+
+  it('preserves spellGrants and choices on feats, backgrounds, classes, and subclasses', () => {
+    const grantPack: HomebrewPack = {
+      ...customPack,
+      id: 'pack-grants',
+      entries: [
+        {
+          id: 'hb-feat-grant',
+          kind: 'feat',
+          name: 'Fey Scholar',
+          category: 'origin',
+          description: 'Grants a cantrip and a language.',
+          modifiers: [],
+          spellGrants: [{ count: 1, spellLevel: 0, spellList: 'Wizard' }],
+          choices: [{ kind: 'language', count: 1 }],
+        },
+        {
+          id: 'hb-bg-grant',
+          kind: 'background',
+          name: 'Planar Envoy',
+          abilityOptions: ['cha', 'wis', 'int'],
+          originFeatName: 'Skilled',
+          skillProficiencies: ['persuasion'],
+          modifiers: [],
+          spellGrants: [{ spellName: 'Comprehend Languages', castFrequency: '1/Long Rest' }],
+          choices: [{ kind: 'tool', count: 1 }],
+        },
+        {
+          id: 'hb-class-grant',
+          kind: 'class',
+          name: 'Runesmith',
+          hitDie: 8,
+          savingThrows: ['con', 'int'],
+          primaryAbilities: ['int'],
+          resourceTemplates: [],
+          featuresByLevel: [
+            {
+              level: 1,
+              name: 'Rune Lore',
+              description: 'Pick a skill.',
+              choices: [{ kind: 'skill', count: 1, options: ['arcana', 'history'] }],
+            },
+          ],
+        },
+        {
+          id: 'hb-sub-grant',
+          kind: 'subclass',
+          name: 'Oath of Stars',
+          parentClassId: 'paladin',
+          description: 'Starlit oath.',
+          modifiers: [],
+          featuresByLevel: [
+            {
+              level: 3,
+              name: 'Starlight Guiding',
+              description: 'Always prepared Guiding Bolt.',
+              spellGrants: [{ spellName: 'Guiding Bolt', alwaysPrepared: true }],
+            },
+          ],
+        },
+      ],
+    };
+
+    const feat = resolveFeatCatalog([grantPack]).find((f) => f.id === 'hb-feat-grant');
+    expect(feat?.spellGrants).toHaveLength(1);
+    expect(feat?.choices).toHaveLength(1);
+
+    const bg = resolveBackgroundCatalog([grantPack]).find((b) => b.id === 'hb-bg-grant');
+    expect(bg?.spellGrants).toHaveLength(1);
+    expect(bg?.choices).toHaveLength(1);
+
+    const cls = resolveClassCatalog([grantPack]).find((c) => c.id === 'hb-class-grant');
+    expect(cls?.featuresByLevel?.[0]?.choices).toHaveLength(1);
+
+    const sub = resolveSubclassCatalog([grantPack], 'paladin').find((s) => s.id === 'hb-sub-grant');
+    expect(sub?.featuresByLevel?.[0]?.spellGrants).toHaveLength(1);
+  });
 });

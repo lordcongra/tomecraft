@@ -141,4 +141,75 @@ describe('exportImport', () => {
     expect(merged.entries.some((e) => e.id === 'sub-1')).toBe(true);
     expect(merged.entries.some((e) => e.id === 'species-1')).toBe(true);
   });
+
+  it('round-trips spellGrants and choices on feats, backgrounds, classes, and subclasses', () => {
+    const packWithGrants: HomebrewPack = {
+      ...samplePack,
+      entries: [
+        {
+          id: 'feat-grants',
+          kind: 'feat',
+          name: 'Astral Touched',
+          category: 'general',
+          description: 'Grants Misty Step and a skill choice.',
+          modifiers: [],
+          spellGrants: [
+            { spellName: 'Misty Step', castFrequency: '1/Long Rest', abilityRule: 'choice', alwaysPrepared: true },
+          ],
+          choices: [{ kind: 'skill', count: 1, options: ['arcana', 'religion'], proficiencyLevel: 'proficiency' }],
+        },
+        {
+          id: 'bg-grants',
+          kind: 'background',
+          name: 'Star Seeker',
+          abilityOptions: ['int', 'wis', 'cha'],
+          originFeatName: 'Magic Initiate (Wizard)',
+          skillProficiencies: ['arcana'],
+          modifiers: [],
+          spellGrants: [{ count: 1, spellLevel: 0, spellList: 'Wizard' }],
+          choices: [{ kind: 'language', count: 1 }],
+        },
+        {
+          id: 'cls-grants',
+          kind: 'class',
+          name: 'Astromancer',
+          hitDie: 6,
+          savingThrows: ['int', 'wis'],
+          primaryAbilities: ['int'],
+          resourceTemplates: [],
+          featuresByLevel: [
+            {
+              level: 1,
+              name: 'Starlight Cantrips',
+              description: 'Learn two cantrips.',
+              spellGrants: [{ count: 2, spellLevel: 0, spellList: 'Wizard' }],
+            },
+          ],
+        },
+        {
+          id: 'sub-grants',
+          kind: 'subclass',
+          name: 'Void Caller',
+          parentClassId: 'wizard',
+          description: 'Calls the void.',
+          modifiers: [],
+          featuresByLevel: [
+            {
+              level: 3,
+              name: 'Void Resistance',
+              description: 'Choose a damage type.',
+              choices: [{ kind: 'damage-type', count: 1, options: ['necrotic', 'psychic'] }],
+            },
+          ],
+        },
+      ],
+    };
+
+    const json = serializeHomebrewPack(packWithGrants);
+    const result = deserializeHomebrewPack(json);
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.data).toEqual(packWithGrants);
+    }
+  });
 });

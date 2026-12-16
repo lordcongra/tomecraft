@@ -1,10 +1,21 @@
-import { Button } from '@/components/ui';
+import { Button, NumberSpinner } from '@/components/ui';
 import { SRD_CLASSES } from '@/data';
+import {
+  GrantChoiceEditor,
+  type GrantChoiceValue,
+} from '@/features/homebrew/forms/GrantChoiceEditor';
+import { LevelFeatureEditor } from '@/features/homebrew/forms/LevelFeatureEditor';
 import {
   SpeciesAuthorFields,
   type SpeciesDraft,
 } from '@/features/homebrew/forms/SpeciesAuthorFields';
-import type { AbilityKey, FeatCategory } from '@/types';
+import type {
+  AbilityKey,
+  FeatCategory,
+  LevelFeature,
+  TraitChoiceGrant,
+  TraitSpellGrant,
+} from '@/types';
 
 export { SpeciesAuthorFields, type SpeciesDraft };
 
@@ -21,6 +32,8 @@ export interface BackgroundDraft {
   originFeatName: string;
   skillsText: string;
   toolProficiency: string;
+  spellGrants: TraitSpellGrant[];
+  choices: TraitChoiceGrant[];
 }
 
 export interface ClassDraft {
@@ -30,31 +43,44 @@ export interface ClassDraft {
   primaryAbility: AbilityKey;
   spellcastingAbility: AbilityKey | '';
   weaponMasteryCount: number;
+  featuresByLevel: LevelFeature[];
 }
 
 export function FeatAuthorFields({
   category,
+  grants,
   onChange,
+  onGrantsChange,
 }: {
   category: FeatCategory;
+  grants: GrantChoiceValue;
   onChange: (next: FeatCategory) => void;
+  onGrantsChange: (next: GrantChoiceValue) => void;
 }) {
   return (
-    <label className="tc-homebrew__stack" style={{ gap: 4 }}>
-      <span className="tc-homebrew__label">Feat Category</span>
-      <select
-        aria-label="Workshop feat category"
-        className="tc-homebrew__select"
-        value={category}
-        onChange={(e) => onChange(e.target.value as FeatCategory)}
-      >
-        {FEAT_CATEGORIES.map((opt) => (
-          <option key={opt.value} value={opt.value}>
-            {opt.label}
-          </option>
-        ))}
-      </select>
-    </label>
+    <div className="tc-homebrew__stack">
+      <label className="tc-homebrew__stack" style={{ gap: 4 }}>
+        <span className="tc-homebrew__label">Feat Category</span>
+        <select
+          aria-label="Workshop feat category"
+          className="tc-homebrew__select"
+          value={category}
+          onChange={(e) => onChange(e.target.value as FeatCategory)}
+        >
+          {FEAT_CATEGORIES.map((opt) => (
+            <option key={opt.value} value={opt.value}>
+              {opt.label}
+            </option>
+          ))}
+        </select>
+      </label>
+      <GrantChoiceEditor
+        spellGrants={grants.spellGrants}
+        choices={grants.choices}
+        onChange={onGrantsChange}
+        title="Feat Grants & Player Choices"
+      />
+    </div>
   );
 }
 
@@ -122,6 +148,12 @@ export function BackgroundAuthorFields({
           />
         </label>
       </div>
+      <GrantChoiceEditor
+        spellGrants={draft.spellGrants}
+        choices={draft.choices}
+        onChange={({ spellGrants, choices }) => onChange({ ...draft, spellGrants, choices })}
+        title="Background Grants & Player Choices"
+      />
     </div>
   );
 }
@@ -134,7 +166,8 @@ export function ClassAuthorFields({
   onChange: (next: ClassDraft) => void;
 }) {
   return (
-    <div className="tc-homebrew__field-grid">
+    <div className="tc-homebrew__stack">
+      <div className="tc-homebrew__field-grid">
       <label className="tc-homebrew__stack" style={{ gap: 4 }}>
         <span className="tc-homebrew__label">Hit Die</span>
         <select
@@ -225,32 +258,49 @@ export function ClassAuthorFields({
           onChange={(weaponMasteryCount) => onChange({ ...draft, weaponMasteryCount })}
         />
       </label>
+      </div>
+      <LevelFeatureEditor
+        features={draft.featuresByLevel}
+        onChange={(featuresByLevel) => onChange({ ...draft, featuresByLevel })}
+        label="Class Features & Grants"
+      />
     </div>
   );
 }
 
 export function SubclassAuthorFields({
   parentClassId,
+  featuresByLevel,
   onChange,
+  onFeaturesChange,
 }: {
   parentClassId: string;
+  featuresByLevel: LevelFeature[];
   onChange: (next: string) => void;
+  onFeaturesChange: (next: LevelFeature[]) => void;
 }) {
   return (
-    <label className="tc-homebrew__stack" style={{ gap: 4 }}>
-      <span className="tc-homebrew__label">Parent Class</span>
-      <select
-        aria-label="Workshop subclass parent class"
-        className="tc-homebrew__select"
-        value={parentClassId}
-        onChange={(e) => onChange(e.target.value)}
-      >
-        {SRD_CLASSES.map((cls) => (
-          <option key={cls.id} value={cls.id}>
-            {cls.name}
-          </option>
-        ))}
-      </select>
-    </label>
+    <div className="tc-homebrew__stack">
+      <label className="tc-homebrew__stack" style={{ gap: 4 }}>
+        <span className="tc-homebrew__label">Parent Class</span>
+        <select
+          aria-label="Workshop subclass parent class"
+          className="tc-homebrew__select"
+          value={parentClassId}
+          onChange={(e) => onChange(e.target.value)}
+        >
+          {SRD_CLASSES.map((cls) => (
+            <option key={cls.id} value={cls.id}>
+              {cls.name}
+            </option>
+          ))}
+        </select>
+      </label>
+      <LevelFeatureEditor
+        features={featuresByLevel}
+        onChange={onFeaturesChange}
+        label="Subclass Features & Grants"
+      />
+    </div>
   );
 }

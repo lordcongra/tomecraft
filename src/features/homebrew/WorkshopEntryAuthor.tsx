@@ -12,6 +12,7 @@ import {
   type ClassDraft,
   type SpeciesDraft,
 } from '@/features/homebrew/forms/CharacterOptionAuthorFields';
+import type { GrantChoiceValue } from '@/features/homebrew/forms/GrantChoiceEditor';
 import { MarkdownImportPanel } from '@/features/homebrew/forms/MarkdownImportPanel';
 import {
   ItemAuthorFields,
@@ -24,9 +25,11 @@ import type {
   HomebrewEntry,
   HomebrewEntryKind,
   HomebrewPack,
+  LevelFeature,
   Modifier,
   SpeciesTraitDetail,
 } from '@/types';
+import { buildHomebrewEntry } from '@/features/homebrew/workshopEntryBuilderUtils';
 import {
   WORKSHOP_CATEGORIES as CATEGORIES,
   inferCategoryFromLabel,
@@ -61,6 +64,7 @@ export function WorkshopEntryAuthor({
     concentration: false,
     ritual: false,
     alwaysPrepared: false,
+    classes: [],
   });
 
   const [itemDraft, setItemDraft] = useState<ItemDraft>({
@@ -73,6 +77,10 @@ export function WorkshopEntryAuthor({
   });
 
   const [featCategory, setFeatCategory] = useState<FeatCategory>('general');
+  const [featGrants, setFeatGrants] = useState<GrantChoiceValue>({
+    spellGrants: [],
+    choices: [],
+  });
   const [speciesDraft, setSpeciesDraft] = useState<SpeciesDraft>({
     creatureType: 'Humanoid',
     speed: 30,
@@ -86,6 +94,8 @@ export function WorkshopEntryAuthor({
     originFeatName: 'Tough',
     skillsText: 'athletics, perception',
     toolProficiency: '',
+    spellGrants: [],
+    choices: [],
   });
   const [classDraft, setClassDraft] = useState<ClassDraft>({
     hitDie: 8,
@@ -94,143 +104,29 @@ export function WorkshopEntryAuthor({
     primaryAbility: 'wis',
     spellcastingAbility: '',
     weaponMasteryCount: 0,
+    featuresByLevel: [],
   });
   const [parentClassId, setParentClassId] = useState(SRD_CLASSES[0]?.id ?? 'fighter');
+  const [subclassFeatures, setSubclassFeatures] = useState<LevelFeature[]>([]);
 
   const supportsModifiers = kind !== 'spell' && kind !== 'class';
 
-  const buildEntry = (): HomebrewEntry | null => {
-    const trimmedName = name.trim();
-    if (!trimmedName) return null;
-    const id = `hb-${kind}-${Date.now().toString(36)}`;
-    const desc = description.trim();
-
-    switch (kind) {
-      case 'spell':
-        return {
-          id,
-          kind: 'spell',
-          name: trimmedName,
-          spell: {
-            id,
-            name: trimmedName,
-            level: spellDraft.level,
-            school: spellDraft.school,
-            castingTime: spellDraft.castingTime.trim() || 'action',
-            range: spellDraft.range.trim() || '60 feet',
-            components: { verbal: true, somatic: true },
-            duration: spellDraft.concentration ? 'Concentration, up to 1 minute' : 'Instantaneous',
-            concentration: spellDraft.concentration,
-            ritual: spellDraft.ritual,
-            prepared: true,
-            alwaysPrepared: spellDraft.alwaysPrepared || undefined,
-            description: desc || 'Custom homebrew spell.',
-          },
-        };
-      case 'item':
-        return {
-          id,
-          kind: 'item',
-          name: trimmedName,
-          item: {
-            id,
-            name: trimmedName,
-            kind: itemDraft.kind,
-            quantity: 1,
-            weightLb: Math.max(0, itemDraft.weightLb),
-            equipped: false,
-            requiresAttunement: itemDraft.requiresAttunement,
-            attuned: false,
-            weaponMastery:
-              itemDraft.kind === 'weapon' && itemDraft.weaponMastery
-                ? itemDraft.weaponMastery
-                : undefined,
-            damageDice:
-              itemDraft.kind === 'weapon' && itemDraft.damageDice.trim()
-                ? itemDraft.damageDice.trim()
-                : undefined,
-            armorClassBase:
-              (itemDraft.kind === 'armor' || itemDraft.kind === 'shield') &&
-              itemDraft.armorClassBase > 0
-                ? itemDraft.armorClassBase
-                : undefined,
-            modifiers: liveModifiers,
-            notes: desc || undefined,
-          },
-        };
-      case 'feat':
-        return {
-          id,
-          kind: 'feat',
-          name: trimmedName,
-          category: featCategory,
-          description: desc || 'Custom homebrew feat.',
-          modifiers: liveModifiers,
-        };
-      case 'species': {
-        const legacyTraits = speciesDraft.traitsText
-          .split(',')
-          .map((t) => t.trim())
-          .filter(Boolean);
-        const detailNames = speciesDraft.traitDetails.map((t) => t.name.trim()).filter(Boolean);
-        const mergedTraits = Array.from(new Set([...legacyTraits, ...detailNames]));
-        return {
-          id,
-          kind: 'species',
-          name: trimmedName,
-          creatureType: speciesDraft.creatureType.trim() || undefined,
-          speed: speciesDraft.speed,
-          size: speciesDraft.size,
-          darkvision: speciesDraft.darkvision > 0 ? speciesDraft.darkvision : undefined,
-          traits: mergedTraits,
-          traitDetails: speciesDraft.traitDetails.length > 0 ? speciesDraft.traitDetails : undefined,
-          description: desc || undefined,
-          modifiers: liveModifiers,
-        };
-      }
-      case 'background':
-        return {
-          id,
-          kind: 'background',
-          name: trimmedName,
-          abilityOptions:
-            backgroundDraft.abilityOptions.length > 0
-              ? backgroundDraft.abilityOptions
-              : ['str', 'dex', 'con'],
-          originFeatName: backgroundDraft.originFeatName.trim() || 'Tough',
-          skillProficiencies: backgroundDraft.skillsText
-            .split(',')
-            .map((s) => s.trim().toLowerCase())
-            .filter(Boolean),
-          toolProficiency: backgroundDraft.toolProficiency.trim() || undefined,
-          description: desc || undefined,
-          modifiers: liveModifiers,
-        };
-      case 'class':
-        return {
-          id,
-          kind: 'class',
-          name: trimmedName,
-          hitDie: classDraft.hitDie,
-          savingThrows: [classDraft.savePrimary, classDraft.saveSecondary],
-          primaryAbilities: [classDraft.primaryAbility],
-          spellcastingAbility: classDraft.spellcastingAbility || undefined,
-          weaponMasteryCount:
-            classDraft.weaponMasteryCount > 0 ? classDraft.weaponMasteryCount : undefined,
-          resourceTemplates: [],
-          description: desc || undefined,
-        };
-      case 'subclass':
-        return {
-          id,
-          kind: 'subclass',
-          name: trimmedName,
-          parentClassId,
-          description: desc || 'Custom homebrew subclass.',
-          modifiers: liveModifiers,
-        };
-    }
-  };
+  const buildEntry = (): HomebrewEntry | null =>
+    buildHomebrewEntry({
+      kind,
+      name,
+      description,
+      liveModifiers,
+      spellDraft,
+      itemDraft,
+      featCategory,
+      featGrants,
+      speciesDraft,
+      backgroundDraft,
+      classDraft,
+      parentClassId,
+      subclassFeatures,
+    });
 
   const handleImportMarkdown = (parsed: ParsedHomebrewMarkdown) => {
     setStatusMsg(null);
@@ -304,6 +200,10 @@ export function WorkshopEntryAuthor({
     setStatusMsg(`Saved "${entry.name}" (${entry.kind}) to ${activePack.name}.`);
     setName('');
     setDescription('');
+    setFeatGrants({ spellGrants: [], choices: [] });
+    setBackgroundDraft((prev) => ({ ...prev, spellGrants: [], choices: [] }));
+    setClassDraft((prev) => ({ ...prev, featuresByLevel: [] }));
+    setSubclassFeatures([]);
   };
 
   return (
@@ -340,7 +240,14 @@ export function WorkshopEntryAuthor({
 
         {kind === 'spell' && <SpellAuthorFields draft={spellDraft} onChange={setSpellDraft} />}
         {kind === 'item' && <ItemAuthorFields draft={itemDraft} onChange={setItemDraft} />}
-        {kind === 'feat' && <FeatAuthorFields category={featCategory} onChange={setFeatCategory} />}
+        {kind === 'feat' && (
+          <FeatAuthorFields
+            category={featCategory}
+            grants={featGrants}
+            onChange={setFeatCategory}
+            onGrantsChange={setFeatGrants}
+          />
+        )}
         {kind === 'species' && (
           <SpeciesAuthorFields
             draft={speciesDraft}
@@ -353,7 +260,12 @@ export function WorkshopEntryAuthor({
         )}
         {kind === 'class' && <ClassAuthorFields draft={classDraft} onChange={setClassDraft} />}
         {kind === 'subclass' && (
-          <SubclassAuthorFields parentClassId={parentClassId} onChange={setParentClassId} />
+          <SubclassAuthorFields
+            parentClassId={parentClassId}
+            featuresByLevel={subclassFeatures}
+            onChange={setParentClassId}
+            onFeaturesChange={setSubclassFeatures}
+          />
         )}
 
         <label className="tc-homebrew__stack" style={{ gap: 4 }}>
