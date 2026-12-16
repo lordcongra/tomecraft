@@ -6,7 +6,9 @@ import {
   applySubclassToCharacter,
   createFeatEntry,
   removeClassFromCharacter,
+  setSpeciesTraitRank,
 } from '@/features/build/buildUtils';
+import { collectCharacterGrantSources } from '@/features/build/grantResolverUtils';
 import type { HomebrewPack } from '@/types';
 import {
   resolveBackgroundCatalog,
@@ -330,5 +332,61 @@ describe('buildUtils', () => {
     const stats = resolveCharacterStats(withFeats);
     expect(stats.initiative).toBe(2);
     expect(stats.maxHp).toBe(12);
+  });
+
+  it('gates unlockAtRank: 2 sub-trait modifiers, skills, spells, and grant choices until rank >= 2', () => {
+    const packWithRepeatable: HomebrewPack = {
+      ...SAMPLE_PACK,
+      entries: [
+        {
+          id: 'hb-wechselkind',
+          kind: 'species',
+          name: 'Wechselkind',
+          creatureType: 'Fey',
+          speed: 30,
+          size: 'Small or Medium',
+          traits: ['Intuitive Acrobat'],
+          traitDetails: [
+            {
+              id: 'trait-intuitive-acrobat-0',
+              name: 'Intuitive Acrobat',
+              category: 'exploration',
+              description: 'Proficiency in Acrobatics.',
+              repeatable: true,
+              modifiers: [],
+              subTraits: [
+                {
+                  id: 'trait-intuitive-acrobat-0-sub-0',
+                  name: 'Stunt Expert',
+                  description: 'If you take this trait twice, gain +2 initiative and Disguise Self.',
+                  unlockAtRank: 2,
+                  modifiers: [{ id: 'stunt-init', sourceId: 'trait-intuitive-acrobat-0-sub-0', sourceLabel: 'Stunt Expert', target: 'initiative', value: 2, stacking: 'stack' }],
+                  grantedSpells: ['Disguise Self'],
+                  choices: [{ kind: 'skill', count: 1, proficiencyLevel: 'proficiency' }],
+                },
+              ],
+            },
+          ],
+          modifiers: [],
+        },
+      ],
+    };
+
+    const speciesCatalog = resolveSpeciesCatalog([packWithRepeatable]);
+    const wechselkind = speciesCatalog.find((s) => s.id === 'hb-wechselkind')!;
+    const base = createBlankCharacter();
+    const baseInit = resolveCharacterStats(base).initiative;
+
+    const atRank1 = applySpeciesToCharacter(base, wechselkind);
+    expect(resolveCharacterStats(atRank1).initiative).toBe(baseInit);
+    expect(atRank1.spells.some((s) => s.name === 'Disguise Self')).toBe(false);
+    expect(collectCharacterGrantSources(atRank1, [], speciesCatalog)).toHaveLength(0);
+
+    const atRank2 = setSpeciesTraitRank(atRank1, wechselkind, 'trait-intuitive-acrobat-0', 2);
+    expect(resolveCharacterStats(atRank2).initiative).toBe(baseInit + 2);
+    expect(atRank2.spells.some((s) => s.name === 'Disguise Self')).toBe(true);
+    const sourcesAtRank2 = collectCharacterGrantSources(atRank2, [], speciesCatalog);
+    expect(sourcesAtRank2).toHaveLength(1);
+    expect(sourcesAtRank2[0].choices).toHaveLength(1);
   });
 });

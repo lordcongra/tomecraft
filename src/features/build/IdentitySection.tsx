@@ -1,15 +1,14 @@
 import { useMemo, useState } from 'react';
-import { RotateCcw, SlidersHorizontal } from 'lucide-react';
+import { RotateCcw } from 'lucide-react';
 import { Badge, Button, Card, DetailsDisclosure, NumberSpinner } from '@/components/ui';
 import {
   CUSTOM_OPTION_VALUE,
   applyBackgroundToCharacter,
   applyCustomSpeciesToCharacter,
   applySpeciesToCharacter,
-  getSpeciesTraitRank,
-  setSpeciesTraitRank,
   splitCatalogBySource,
 } from '@/features/build/buildUtils';
+import { SpeciesTraitList } from '@/features/build/SpeciesTraitList';
 import type { Character } from '@/types';
 import type { BackgroundAsiChoice } from '@/utils/adapter2014';
 import type { CatalogBackground, CatalogFeat, CatalogSpecies } from '@/utils/catalogResolver';
@@ -191,115 +190,12 @@ export function IdentitySection({
                     Darkvision: {matchedSpecies.darkvision ? `${matchedSpecies.darkvision} ft.` : 'None'}
                   </Badge>
                 </div>
-                {matchedSpecies.traitDetails && matchedSpecies.traitDetails.length > 0 ? (
-                  matchedSpecies.traitDetails.map((trait) => {
-                    const traitRank = getSpeciesTraitRank(character, trait.id);
-                    const isRepeatable =
-                      Boolean(trait.repeatable) ||
-                      (trait.subTraits ?? []).some((sub) => (sub.unlockAtRank ?? 1) > 1);
-                    const hasUnlockedSubGrants = (trait.subTraits ?? []).some(
-                      (sub) =>
-                        traitRank >= (sub.unlockAtRank ?? 1) &&
-                        ((sub.spellGrants?.length ?? 0) > 0 || (sub.choices?.length ?? 0) > 0),
-                    );
-                    const hasGrants =
-                      (trait.spellGrants?.length ?? 0) > 0 ||
-                      (trait.choices?.length ?? 0) > 0 ||
-                      hasUnlockedSubGrants;
-                    const traitSourceKey = `species:${matchedSpecies.id}:${trait.id}`;
-                    const isConfigured = (character.resolvedChoices?.[traitSourceKey]?.length ?? 0) > 0;
-                    return (
-                    <DetailsDisclosure
-                      key={trait.id}
-                      label={trait.name}
-                      badge={
-                        <div className="tc-build__row-info">
-                          <Badge>{trait.category}</Badge>
-                          {isRepeatable && (
-                            <Badge tone={traitRank > 1 ? 'primary' : 'default'}>
-                              Rank {traitRank}
-                            </Badge>
-                          )}
-                          {hasGrants && (
-                            <Badge tone={isConfigured ? 'success' : 'warning'}>
-                              {isConfigured ? 'Configured' : 'Pending'}
-                            </Badge>
-                          )}
-                        </div>
-                      }
-                    >
-                      <p className="tc-build__detail-text">{trait.description}</p>
-                      {isRepeatable && (
-                        <div className="tc-build__row-info" style={{ marginTop: 6 }}>
-                          <span className="tc-build__label">Times Taken</span>
-                          <NumberSpinner
-                            compact
-                            min={1}
-                            max={5}
-                            value={traitRank}
-                            ariaLabel={`${trait.name} rank`}
-                            onChange={(nextRank) =>
-                              onUpdateCharacter(
-                                setSpeciesTraitRank(character, matchedSpecies, trait.id, nextRank),
-                              )
-                            }
-                          />
-                        </div>
-                      )}
-                      {(trait.actionEconomy || (trait.grantedSpells && trait.grantedSpells.length > 0)) && (
-                        <div className="tc-build__detail-meta">
-                          {trait.actionEconomy && <Badge tone="primary">{trait.actionEconomy}</Badge>}
-                          {trait.grantedSpells?.map((sp) => (
-                            <Badge key={sp}>{sp}</Badge>
-                          ))}
-                        </div>
-                      )}
-                      {hasGrants && onConfigureGrant && (
-                        <div className="tc-build__actions" style={{ marginTop: 6 }}>
-                          <Button
-                            size="sm"
-                            variant={isConfigured ? 'ghost' : 'secondary'}
-                            onClick={() => onConfigureGrant(traitSourceKey)}
-                          >
-                            <SlidersHorizontal size={14} aria-hidden="true" />
-                            <span>Configure Choices</span>
-                          </Button>
-                        </div>
-                      )}
-                      {trait.subTraits?.map((sub) => {
-                        const requiredRank = sub.unlockAtRank ?? 1;
-                        const isUnlocked = traitRank >= requiredRank;
-                        return (
-                        <DetailsDisclosure
-                          key={sub.id}
-                          label={sub.name}
-                          badge={
-                            <div className="tc-build__row-info">
-                              {requiredRank > 1 && (
-                                <Badge tone={isUnlocked ? 'success' : 'default'}>
-                                  {isUnlocked ? `Rank ${requiredRank} Active` : `Locked (Rank ${requiredRank})`}
-                                </Badge>
-                              )}
-                              {sub.actionEconomy && <Badge tone="primary">{sub.actionEconomy}</Badge>}
-                            </div>
-                          }
-                        >
-                          <p className="tc-build__detail-text">{sub.description}</p>
-                        </DetailsDisclosure>
-                        );
-                      })}
-                    </DetailsDisclosure>
-                    );
-                  })
-                ) : (
-                  matchedSpecies.traits.length > 0 && (
-                    <ul className="tc-build__detail-list">
-                      {matchedSpecies.traits.map((trait) => (
-                        <li key={trait}>{trait}</li>
-                      ))}
-                    </ul>
-                  )
-                )}
+                <SpeciesTraitList
+                  character={character}
+                  species={matchedSpecies}
+                  onUpdateCharacter={onUpdateCharacter}
+                  onConfigureGrant={onConfigureGrant}
+                />
               </DetailsDisclosure>
             </>
           )}
