@@ -1,4 +1,5 @@
-import type { AbilityKey, ResourcePool, ResourceTemplate } from '@/types';
+import { SRD_CLASS_FEATURES } from '@/data/srdClassFeatures';
+import type { AbilityKey, LevelFeature, ResourcePool, ResourceTemplate } from '@/types';
 
 export interface SrdSubclassTemplate {
   id: string;
@@ -6,6 +7,7 @@ export interface SrdSubclassTemplate {
   parentClassId: string;
   description: string;
   resourceTemplates?: ResourceTemplate[];
+  featuresByLevel?: LevelFeature[];
 }
 
 export interface SrdClassTemplate {
@@ -18,9 +20,10 @@ export interface SrdClassTemplate {
   weaponMasteryCount?: number;
   resourceTemplates: ResourceTemplate[];
   subclasses: SrdSubclassTemplate[];
+  featuresByLevel?: LevelFeature[];
 }
 
-export const SRD_CLASSES: readonly SrdClassTemplate[] = [
+const RAW_SRD_CLASSES: readonly SrdClassTemplate[] = [
   {
     id: 'barbarian',
     name: 'Barbarian',
@@ -306,6 +309,11 @@ export const SRD_CLASSES: readonly SrdClassTemplate[] = [
     ],
   },
 ];
+
+export const SRD_CLASSES: readonly SrdClassTemplate[] = RAW_SRD_CLASSES.map((cls) => ({
+  ...cls,
+  featuresByLevel: cls.featuresByLevel ?? SRD_CLASS_FEATURES[cls.id],
+}));
 
 export const SRD_CLASS_MAP: Record<string, SrdClassTemplate> = Object.fromEntries(
   SRD_CLASSES.map((cls) => [cls.id, cls]),

@@ -15,6 +15,12 @@ export type HomebrewEntryKind =
 
 export type ResourceTemplate = Omit<ResourcePool, 'current'>;
 
+export interface LevelFeature {
+  level: number;
+  name: string;
+  description: string;
+}
+
 export type SpeciesTraitCategory = 'combat' | 'exploration' | 'roleplaying' | 'general';
 
 export interface SpeciesSubTrait {
@@ -97,6 +103,7 @@ export type HomebrewEntry =
       weaponMasteryCount?: number;
       resourceTemplates: ResourceTemplate[];
       description?: string;
+      featuresByLevel?: LevelFeature[];
     }
   | {
       id: string;
@@ -106,6 +113,7 @@ export type HomebrewEntry =
       description: string;
       modifiers: Modifier[];
       resourceTemplates?: ResourceTemplate[];
+      featuresByLevel?: LevelFeature[];
     };
 
 /**

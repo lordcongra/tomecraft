@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { RotateCcw } from 'lucide-react';
-import { Badge, Button, Card, NumberSpinner } from '@/components/ui';
+import { Badge, Button, Card, DetailsDisclosure, NumberSpinner } from '@/components/ui';
 import {
   CUSTOM_OPTION_VALUE,
   applyBackgroundToCharacter,
@@ -160,11 +160,60 @@ export function IdentitySection({
             />
           )}
           {matchedSpecies && (
-            <div className="tc-build__summary">
-              <Badge tone="neutral">{matchedSpecies.size}</Badge>
-              <Badge tone="primary">{matchedSpecies.speed} ft.</Badge>
-              {matchedSpecies.darkvision && <Badge tone="neutral">DV {matchedSpecies.darkvision} ft.</Badge>}
-            </div>
+            <>
+              <div className="tc-build__summary">
+                <Badge tone="neutral">{matchedSpecies.size}</Badge>
+                <Badge tone="primary">{matchedSpecies.speed} ft.</Badge>
+                {matchedSpecies.darkvision && <Badge tone="neutral">DV {matchedSpecies.darkvision} ft.</Badge>}
+              </div>
+              <DetailsDisclosure label="Details" summary={matchedSpecies.name}>
+                <p className="tc-build__detail-text">{matchedSpecies.description}</p>
+                <div className="tc-build__detail-meta">
+                  <Badge>Type: {matchedSpecies.creatureType ?? 'Humanoid'}</Badge>
+                  <Badge>Size: {matchedSpecies.size}</Badge>
+                  <Badge>Speed: {matchedSpecies.speed} ft.</Badge>
+                  <Badge>
+                    Darkvision: {matchedSpecies.darkvision ? `${matchedSpecies.darkvision} ft.` : 'None'}
+                  </Badge>
+                </div>
+                {matchedSpecies.traitDetails && matchedSpecies.traitDetails.length > 0 ? (
+                  matchedSpecies.traitDetails.map((trait) => (
+                    <DetailsDisclosure
+                      key={trait.id}
+                      label={trait.name}
+                      badge={<Badge>{trait.category}</Badge>}
+                    >
+                      <p className="tc-build__detail-text">{trait.description}</p>
+                      {(trait.actionEconomy || (trait.grantedSpells && trait.grantedSpells.length > 0)) && (
+                        <div className="tc-build__detail-meta">
+                          {trait.actionEconomy && <Badge tone="primary">{trait.actionEconomy}</Badge>}
+                          {trait.grantedSpells?.map((sp) => (
+                            <Badge key={sp}>{sp}</Badge>
+                          ))}
+                        </div>
+                      )}
+                      {trait.subTraits?.map((sub) => (
+                        <DetailsDisclosure
+                          key={sub.id}
+                          label={sub.name}
+                          badge={sub.actionEconomy ? <Badge tone="primary">{sub.actionEconomy}</Badge> : undefined}
+                        >
+                          <p className="tc-build__detail-text">{sub.description}</p>
+                        </DetailsDisclosure>
+                      ))}
+                    </DetailsDisclosure>
+                  ))
+                ) : (
+                  matchedSpecies.traits.length > 0 && (
+                    <ul className="tc-build__detail-list">
+                      {matchedSpecies.traits.map((trait) => (
+                        <li key={trait}>{trait}</li>
+                      ))}
+                    </ul>
+                  )
+                )}
+              </DetailsDisclosure>
+            </>
           )}
         </div>
 
@@ -212,10 +261,20 @@ export function IdentitySection({
             />
           )}
           {matchedBackground && (
-            <p className="tc-build__hint">
-              Origin Feat: <strong>{matchedBackground.originFeatName}</strong> • ASIs:{' '}
-              {matchedBackground.abilityOptions.map((a) => a.toUpperCase()).join('/')}
-            </p>
+            <>
+              <p className="tc-build__hint">
+                Origin Feat: <strong>{matchedBackground.originFeatName}</strong> • ASIs:{' '}
+                {matchedBackground.abilityOptions.map((a) => a.toUpperCase()).join('/')}
+              </p>
+              <DetailsDisclosure label="Details" summary={matchedBackground.name}>
+                <p className="tc-build__detail-text">{matchedBackground.description}</p>
+                <div className="tc-build__detail-meta">
+                  <Badge tone="primary">Origin Feat: {matchedBackground.originFeatName}</Badge>
+                  <Badge>Skills: {matchedBackground.skillProficiencies.join(', ') || 'None'}</Badge>
+                  <Badge>Tool: {matchedBackground.toolProficiency ?? 'None'}</Badge>
+                </div>
+              </DetailsDisclosure>
+            </>
           )}
         </div>
       </div>

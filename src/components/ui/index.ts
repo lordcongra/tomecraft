@@ -18,3 +18,6 @@ export type { MediaImageProps } from '@/components/ui/MediaImage';
 
 export { NumberSpinner } from '@/components/ui/NumberSpinner';
 export type { NumberSpinnerProps } from '@/components/ui/NumberSpinner';
+
+export { DetailsDisclosure } from '@/components/ui/DetailsDisclosure';
+export type { DetailsDisclosureProps } from '@/components/ui/DetailsDisclosure';

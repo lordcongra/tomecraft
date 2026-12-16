@@ -15,6 +15,7 @@ import type {
   HomebrewEntry,
   HomebrewPack,
   Item,
+  LevelFeature,
   Modifier,
   ResourceTemplate,
   Spell,
@@ -52,6 +53,7 @@ export interface CatalogClass extends CatalogMeta {
   weaponMasteryCount?: number;
   resourceTemplates: ResourceTemplate[];
   description?: string;
+  featuresByLevel?: LevelFeature[];
 }
 
 export interface CatalogSubclass extends SrdSubclassTemplate, CatalogMeta {
@@ -165,6 +167,7 @@ export function resolveClassCatalog(packs: readonly HomebrewPack[]): CatalogClas
     spellcastingAbility: c.spellcastingAbility,
     weaponMasteryCount: c.weaponMasteryCount,
     resourceTemplates: c.resourceTemplates,
+    featuresByLevel: c.featuresByLevel,
     source: 'srd',
   }));
   const homebrew: CatalogClass[] = collectEntriesByKind(packs, 'class').map(({ entry, pack }) => ({
@@ -177,6 +180,7 @@ export function resolveClassCatalog(packs: readonly HomebrewPack[]): CatalogClas
     weaponMasteryCount: entry.weaponMasteryCount,
     resourceTemplates: entry.resourceTemplates,
     description: entry.description,
+    featuresByLevel: entry.featuresByLevel,
     source: 'homebrew',
     packId: pack.id,
     packName: pack.name,
@@ -201,6 +205,7 @@ export function resolveSubclassCatalog(
       description: entry.description,
       modifiers: entry.modifiers,
       resourceTemplates: entry.resourceTemplates,
+      featuresByLevel: entry.featuresByLevel,
       source: 'homebrew',
       packId: pack.id,
       packName: pack.name,

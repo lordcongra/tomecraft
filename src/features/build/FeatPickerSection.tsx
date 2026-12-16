@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
-import { Badge, Button, Card } from '@/components/ui';
+import { Badge, Button, Card, DetailsDisclosure } from '@/components/ui';
 import {
   CUSTOM_OPTION_VALUE,
   FEAT_CATEGORIES,
@@ -91,31 +91,56 @@ export function FeatPickerSection({
   return (
     <Card title="2024 Feats (Origin / General / Fighting Style / Epic Boon)">
       <div className="tc-build__list">
-        {character.feats.map((feat) => (
-          <div key={feat.id} className="tc-build__row">
-            <div className="tc-build__row-info">
-              <strong>{feat.name}</strong>
-              <Badge tone="primary">{feat.category}</Badge>
-              <span className="tc-build__muted">{feat.sourceLabel}</span>
-              {feat.modifiers.length > 0 && (
-                <Badge tone="success">{feat.modifiers.length} mod</Badge>
+        {character.feats.map((feat) => {
+          const catalogMatch = featCatalog.find(
+            (f) => f.name.toLowerCase() === feat.name.toLowerCase(),
+          );
+          return (
+            <div key={feat.id} className="tc-build__row-stack">
+              <div className="tc-build__row-top">
+                <div className="tc-build__row-info">
+                  <strong>{feat.name}</strong>
+                  <Badge tone="primary">{feat.category}</Badge>
+                  <span className="tc-build__muted">{feat.sourceLabel}</span>
+                  {feat.modifiers.length > 0 && (
+                    <Badge tone="success">{feat.modifiers.length} mod</Badge>
+                  )}
+                </div>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={() =>
+                    onUpdateCharacter({
+                      ...character,
+                      feats: character.feats.filter((f) => f.id !== feat.id),
+                    })
+                  }
+                  aria-label={`Remove feat ${feat.name}`}
+                >
+                  <Trash2 size={14} aria-hidden="true" />
+                </Button>
+              </div>
+
+              {(catalogMatch?.description || feat.modifiers.length > 0) && (
+                <DetailsDisclosure label="Details" summary={feat.name}>
+                  {catalogMatch?.description && (
+                    <p className="tc-build__detail-text">{catalogMatch.description}</p>
+                  )}
+                  {feat.modifiers.length > 0 && (
+                    <ul className="tc-build__detail-list">
+                      {feat.modifiers.map((mod) => (
+                        <li key={mod.id}>
+                          <code>{mod.target}</code>: {mod.value >= 0 ? `+${mod.value}` : mod.value} ({mod.stacking}
+                          {mod.condition && mod.condition.kind !== 'always' ? `, when ${mod.condition.kind}` : ''})
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </DetailsDisclosure>
               )}
             </div>
-            <Button
-              size="sm"
-              variant="ghost"
-              onClick={() =>
-                onUpdateCharacter({
-                  ...character,
-                  feats: character.feats.filter((f) => f.id !== feat.id),
-                })
-              }
-              aria-label={`Remove feat ${feat.name}`}
-            >
-              <Trash2 size={14} aria-hidden="true" />
-            </Button>
-          </div>
-        ))}
+          );
+        })}
 
         <div className="tc-build__field-grid">
           <label className="tc-build__field">
@@ -167,11 +192,23 @@ export function FeatPickerSection({
         </div>
 
         {selectedCatalogFeat && (
-          <p className="tc-build__hint">
-            {selectedCatalogFeat.description}
-            {selectedCatalogFeat.modifiers.length > 0 &&
-              ` (Auto-applies ${selectedCatalogFeat.modifiers.length} modifier${selectedCatalogFeat.modifiers.length === 1 ? '' : 's'})`}
-          </p>
+          <DetailsDisclosure
+            label="Details"
+            summary={selectedCatalogFeat.name}
+            badge={<Badge tone="primary">{selectedCatalogFeat.category}</Badge>}
+          >
+            <p className="tc-build__detail-text">{selectedCatalogFeat.description}</p>
+            {selectedCatalogFeat.modifiers.length > 0 && (
+              <ul className="tc-build__detail-list">
+                {selectedCatalogFeat.modifiers.map((mod) => (
+                  <li key={mod.id}>
+                    <code>{mod.target}</code>: {mod.value >= 0 ? `+${mod.value}` : mod.value} ({mod.stacking}
+                    {mod.condition && mod.condition.kind !== 'always' ? `, when ${mod.condition.kind}` : ''})
+                  </li>
+                ))}
+              </ul>
+            )}
+          </DetailsDisclosure>
         )}
 
         <div className="tc-build__field-grid">

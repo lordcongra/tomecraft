@@ -37,5 +37,6 @@ export type {
   HomebrewEntry,
   HomebrewEntryKind,
   HomebrewPack,
+  LevelFeature,
   ResourceTemplate,
 } from '@/types/homebrew';
