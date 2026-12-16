@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Plus, Trash2 } from 'lucide-react';
+import { Plus, SlidersHorizontal, Trash2 } from 'lucide-react';
 import { Badge, Button, Card, DetailsDisclosure } from '@/components/ui';
 import {
   CUSTOM_OPTION_VALUE,
@@ -15,12 +15,14 @@ export interface FeatPickerSectionProps {
   character: Character;
   featCatalog: readonly CatalogFeat[];
   onUpdateCharacter: (next: Character) => void;
+  onConfigureGrant?: (sourceKey: string) => void;
 }
 
 export function FeatPickerSection({
   character,
   featCatalog,
   onUpdateCharacter,
+  onConfigureGrant,
 }: FeatPickerSectionProps) {
   const [filterCategory, setFilterCategory] = useState<FeatCategory | 'all'>('all');
   const [selectedFeatId, setSelectedFeatId] = useState<string>(featCatalog[0]?.id ?? CUSTOM_OPTION_VALUE);
@@ -95,6 +97,12 @@ export function FeatPickerSection({
           const catalogMatch = featCatalog.find(
             (f) => f.name.toLowerCase() === feat.name.toLowerCase(),
           );
+          const hasGrants = Boolean(
+            catalogMatch &&
+              ((catalogMatch.spellGrants?.length ?? 0) > 0 || (catalogMatch.choices?.length ?? 0) > 0),
+          );
+          const sourceKey = `feat:${feat.id}`;
+          const isConfigured = (character.resolvedChoices?.[sourceKey]?.length ?? 0) > 0;
           return (
             <div key={feat.id} className="tc-build__row-stack">
               <div className="tc-build__row-top">
@@ -105,20 +113,37 @@ export function FeatPickerSection({
                   {feat.modifiers.length > 0 && (
                     <Badge tone="success">{feat.modifiers.length} mod</Badge>
                   )}
+                  {hasGrants && (
+                    <Badge tone={isConfigured ? 'success' : 'warning'}>
+                      {isConfigured ? 'Configured' : 'Pending'}
+                    </Badge>
+                  )}
                 </div>
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  onClick={() =>
-                    onUpdateCharacter({
-                      ...character,
-                      feats: character.feats.filter((f) => f.id !== feat.id),
-                    })
-                  }
-                  aria-label={`Remove feat ${feat.name}`}
-                >
-                  <Trash2 size={14} aria-hidden="true" />
-                </Button>
+                <div className="tc-build__actions">
+                  {hasGrants && onConfigureGrant && (
+                    <Button
+                      size="sm"
+                      variant={isConfigured ? 'ghost' : 'secondary'}
+                      onClick={() => onConfigureGrant(sourceKey)}
+                    >
+                      <SlidersHorizontal size={14} aria-hidden="true" />
+                      <span>Configure Choices</span>
+                    </Button>
+                  )}
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={() =>
+                      onUpdateCharacter({
+                        ...character,
+                        feats: character.feats.filter((f) => f.id !== feat.id),
+                      })
+                    }
+                    aria-label={`Remove feat ${feat.name}`}
+                  >
+                    <Trash2 size={14} aria-hidden="true" />
+                  </Button>
+                </div>
               </div>
 
               {(catalogMatch?.description || feat.modifiers.length > 0) && (

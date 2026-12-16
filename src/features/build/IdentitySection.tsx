@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { RotateCcw } from 'lucide-react';
+import { RotateCcw, SlidersHorizontal } from 'lucide-react';
 import { Badge, Button, Card, DetailsDisclosure, NumberSpinner } from '@/components/ui';
 import {
   CUSTOM_OPTION_VALUE,
@@ -22,6 +22,7 @@ export interface IdentitySectionProps {
   featCatalog: readonly CatalogFeat[];
   onUpdateCharacter: (next: Character) => void;
   onBackgroundAsiApplied?: (choice: BackgroundAsiChoice) => void;
+  onConfigureGrant?: (sourceKey: string) => void;
 }
 
 export function IdentitySection({
@@ -31,6 +32,7 @@ export function IdentitySection({
   featCatalog,
   onUpdateCharacter,
   onBackgroundAsiApplied,
+  onConfigureGrant,
 }: IdentitySectionProps) {
   const [speciesQuery, setSpeciesQuery] = useState('');
   const [backgroundQuery, setBackgroundQuery] = useState('');
@@ -188,11 +190,25 @@ export function IdentitySection({
                   </Badge>
                 </div>
                 {matchedSpecies.traitDetails && matchedSpecies.traitDetails.length > 0 ? (
-                  matchedSpecies.traitDetails.map((trait) => (
+                  matchedSpecies.traitDetails.map((trait) => {
+                    const hasGrants =
+                      (trait.spellGrants?.length ?? 0) > 0 || (trait.choices?.length ?? 0) > 0;
+                    const traitSourceKey = `species:${matchedSpecies.id}:${trait.id}`;
+                    const isConfigured = (character.resolvedChoices?.[traitSourceKey]?.length ?? 0) > 0;
+                    return (
                     <DetailsDisclosure
                       key={trait.id}
                       label={trait.name}
-                      badge={<Badge>{trait.category}</Badge>}
+                      badge={
+                        <div className="tc-build__row-info">
+                          <Badge>{trait.category}</Badge>
+                          {hasGrants && (
+                            <Badge tone={isConfigured ? 'success' : 'warning'}>
+                              {isConfigured ? 'Configured' : 'Pending'}
+                            </Badge>
+                          )}
+                        </div>
+                      }
                     >
                       <p className="tc-build__detail-text">{trait.description}</p>
                       {(trait.actionEconomy || (trait.grantedSpells && trait.grantedSpells.length > 0)) && (
@@ -201,6 +217,18 @@ export function IdentitySection({
                           {trait.grantedSpells?.map((sp) => (
                             <Badge key={sp}>{sp}</Badge>
                           ))}
+                        </div>
+                      )}
+                      {hasGrants && onConfigureGrant && (
+                        <div className="tc-build__actions" style={{ marginTop: 6 }}>
+                          <Button
+                            size="sm"
+                            variant={isConfigured ? 'ghost' : 'secondary'}
+                            onClick={() => onConfigureGrant(traitSourceKey)}
+                          >
+                            <SlidersHorizontal size={14} aria-hidden="true" />
+                            <span>Configure Choices</span>
+                          </Button>
                         </div>
                       )}
                       {trait.subTraits?.map((sub) => (
@@ -213,7 +241,8 @@ export function IdentitySection({
                         </DetailsDisclosure>
                       ))}
                     </DetailsDisclosure>
-                  ))
+                    );
+                  })
                 ) : (
                   matchedSpecies.traits.length > 0 && (
                     <ul className="tc-build__detail-list">

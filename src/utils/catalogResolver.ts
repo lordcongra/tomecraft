@@ -19,6 +19,8 @@ import type {
   Modifier,
   ResourceTemplate,
   Spell,
+  TraitChoiceGrant,
+  TraitSpellGrant,
 } from '@/types';
 
 export type CatalogSource = 'srd' | 'homebrew';
@@ -66,6 +68,8 @@ export interface CatalogFeat extends CatalogMeta {
   category: FeatCategory;
   description: string;
   modifiers: Modifier[];
+  spellGrants?: TraitSpellGrant[];
+  choices?: TraitChoiceGrant[];
 }
 
 export interface CatalogSpell extends Spell, CatalogMeta {}

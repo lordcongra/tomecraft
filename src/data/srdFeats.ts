@@ -1,4 +1,4 @@
-import type { FeatCategory, Modifier } from '@/types';
+import type { FeatCategory, Modifier, TraitChoiceGrant, TraitSpellGrant } from '@/types';
 
 export interface SrdFeatTemplate {
   id: string;
@@ -6,6 +6,8 @@ export interface SrdFeatTemplate {
   category: FeatCategory;
   description: string;
   modifiers: Modifier[];
+  spellGrants?: TraitSpellGrant[];
+  choices?: TraitChoiceGrant[];
 }
 
 export const SRD_FEATS: readonly SrdFeatTemplate[] = [
@@ -14,32 +16,105 @@ export const SRD_FEATS: readonly SrdFeatTemplate[] = [
   { id: 'crafter', name: 'Crafter', category: 'origin', description: 'Gain three Artisan’s Tool proficiencies, 20% discount on nonmagical gear, and fast crafting.', modifiers: [] },
   { id: 'healer', name: 'Healer', category: 'origin', description: 'Use a Healer’s Kit to restore Hit Points and reroll 1s on healing dice.', modifiers: [] },
   { id: 'lucky', name: 'Lucky', category: 'origin', description: 'Gain Luck Points equal to Proficiency Bonus to grant Advantage or impose Disadvantage.', modifiers: [] },
-  { id: 'magic-initiate-cleric', name: 'Magic Initiate (Cleric)', category: 'origin', description: 'Learn two Cleric cantrips and one 1st-level Cleric spell castable once per Long Rest.', modifiers: [] },
-  { id: 'magic-initiate-druid', name: 'Magic Initiate (Druid)', category: 'origin', description: 'Learn two Druid cantrips and one 1st-level Druid spell castable once per Long Rest.', modifiers: [] },
-  { id: 'magic-initiate-wizard', name: 'Magic Initiate (Wizard)', category: 'origin', description: 'Learn two Wizard cantrips and one 1st-level Wizard spell castable once per Long Rest.', modifiers: [] },
+  {
+    id: 'magic-initiate-cleric',
+    name: 'Magic Initiate (Cleric)',
+    category: 'origin',
+    description: 'Learn two Cleric cantrips and one 1st-level Cleric spell castable once per Long Rest.',
+    modifiers: [],
+    spellGrants: [
+      { count: 2, spellLevel: 0, spellList: 'cleric', abilityRule: 'choice', alwaysPrepared: true },
+      { count: 1, spellLevel: 1, spellList: 'cleric', castFrequency: '1/Long Rest', abilityRule: 'choice', alwaysPrepared: true },
+    ],
+  },
+  {
+    id: 'magic-initiate-druid',
+    name: 'Magic Initiate (Druid)',
+    category: 'origin',
+    description: 'Learn two Druid cantrips and one 1st-level Druid spell castable once per Long Rest.',
+    modifiers: [],
+    spellGrants: [
+      { count: 2, spellLevel: 0, spellList: 'druid', abilityRule: 'choice', alwaysPrepared: true },
+      { count: 1, spellLevel: 1, spellList: 'druid', castFrequency: '1/Long Rest', abilityRule: 'choice', alwaysPrepared: true },
+    ],
+  },
+  {
+    id: 'magic-initiate-wizard',
+    name: 'Magic Initiate (Wizard)',
+    category: 'origin',
+    description: 'Learn two Wizard cantrips and one 1st-level Wizard spell castable once per Long Rest.',
+    modifiers: [],
+    spellGrants: [
+      { count: 2, spellLevel: 0, spellList: 'wizard', abilityRule: 'choice', alwaysPrepared: true },
+      { count: 1, spellLevel: 1, spellList: 'wizard', castFrequency: '1/Long Rest', abilityRule: 'choice', alwaysPrepared: true },
+    ],
+  },
   { id: 'musician', name: 'Musician', category: 'origin', description: 'Gain three Musical Instrument proficiencies and grant Heroic Inspiration after a Rest.', modifiers: [] },
   { id: 'savage-attacker', name: 'Savage Attacker', category: 'origin', description: 'Once per turn, roll weapon damage dice twice and use either result.', modifiers: [] },
-  { id: 'skilled', name: 'Skilled', category: 'origin', description: 'Gain proficiency in any combination of three skills or tools.', modifiers: [] },
+  {
+    id: 'skilled',
+    name: 'Skilled',
+    category: 'origin',
+    description: 'Gain proficiency in any combination of three skills or tools.',
+    modifiers: [],
+    choices: [{ kind: 'skill', count: 3, proficiencyLevel: 'proficiency' }],
+  },
   { id: 'tavern-brawler', name: 'Tavern Brawler', category: 'origin', description: '1d4 + STR unarmed strikes, reroll 1s on unarmed damage, and push 5 ft.', modifiers: [] },
   { id: 'tough', name: 'Tough', category: 'origin', description: 'Increase Hit Point maximum by +2 per character level.', modifiers: [] },
 
   // General Feats
-  { id: 'asi', name: 'Ability Score Improvement', category: 'general', description: 'Increase one ability score by +2 or two ability scores by +1 (max 20).', modifiers: [] },
+  {
+    id: 'asi',
+    name: 'Ability Score Improvement',
+    category: 'general',
+    description: 'Increase one ability score by +2 or two ability scores by +1 (max 20).',
+    modifiers: [],
+    choices: [{ kind: 'ability', count: 2, options: ['str', 'dex', 'con', 'int', 'wis', 'cha'] }],
+  },
   { id: 'athlete', name: 'Athlete', category: 'general', description: '+1 STR or DEX, Climb Speed equal to Walk Speed, and stand from Prone for 5 ft.', modifiers: [] },
   { id: 'charger', name: 'Charger', category: 'general', description: '+1 STR or DEX, +10 ft. Dash speed, and +1d8 damage or 10 ft. push after moving 10 ft.', modifiers: [] },
   { id: 'defensive-duelist', name: 'Defensive Duelist', category: 'general', description: '+1 DEX and Reaction to add Proficiency Bonus to AC against melee attacks.', modifiers: [] },
   { id: 'dual-wielder', name: 'Dual Wielder', category: 'general', description: '+1 STR or DEX, Enhanced Dual Wielding Bonus Action attack, and Quick Draw.', modifiers: [] },
-  { id: 'fey-touched', name: 'Fey-Touched', category: 'general', description: '+1 INT, WIS, or CHA, Misty Step, and one 1st-level Divination or Enchantment spell.', modifiers: [] },
+  {
+    id: 'fey-touched',
+    name: 'Fey-Touched',
+    category: 'general',
+    description: '+1 INT, WIS, or CHA, Misty Step, and one 1st-level Divination or Enchantment spell.',
+    modifiers: [],
+    choices: [{ kind: 'ability', count: 1, options: ['int', 'wis', 'cha'] }],
+    spellGrants: [
+      { spellName: 'Misty Step', count: 1, spellLevel: 2, castFrequency: '1/Long Rest', abilityRule: 'choice', alwaysPrepared: true },
+      { count: 1, spellLevel: 1, spellList: 'any', schools: ['divination', 'enchantment'], castFrequency: '1/Long Rest', abilityRule: 'choice', alwaysPrepared: true },
+    ],
+  },
   { id: 'great-weapon-master', name: 'Great Weapon Master', category: 'general', description: '+1 STR, Heavy Weapon Mastery (+Proficiency Bonus damage), and Hew Bonus Action.', modifiers: [] },
   { id: 'heavy-armor-master', name: 'Heavy Armor Master', category: 'general', description: '+1 CON or STR and reduce Bludgeoning, Piercing, and Slashing damage by Proficiency Bonus.', modifiers: [] },
   { id: 'inspiring-leader', name: 'Inspiring Leader', category: 'general', description: '+1 WIS or CHA and grant Temporary HP equal to level + modifier after a Rest.', modifiers: [] },
   { id: 'mage-slayer', name: 'Mage Slayer', category: 'general', description: '+1 STR or DEX, Concentration Breaker, and Guarded Mind auto-succeed once per Rest.', modifiers: [] },
   { id: 'polearm-master', name: 'Polearm Master', category: 'general', description: '+1 STR or DEX, 1d4 Bonus Action butt-end strike, and Reactive Strike on reach entry.', modifiers: [] },
-  { id: 'resilient', name: 'Resilient', category: 'general', description: '+1 to one ability score and proficiency in its saving throws.', modifiers: [] },
+  {
+    id: 'resilient',
+    name: 'Resilient',
+    category: 'general',
+    description: '+1 to one ability score and proficiency in its saving throws.',
+    modifiers: [],
+    choices: [{ kind: 'ability', count: 1, options: ['str', 'dex', 'con', 'int', 'wis', 'cha'] }],
+  },
   { id: 'sentinel', name: 'Sentinel', category: 'general', description: '+1 STR or DEX, Guardian opportunity attacks, and Halt speed to 0 on hit.', modifiers: [] },
   { id: 'sharpshooter', name: 'Sharpshooter', category: 'general', description: '+1 DEX, Bypass Cover, Firing in Melee without Disadvantage, and Long Shots.', modifiers: [] },
   { id: 'shield-master', name: 'Shield Master', category: 'general', description: '+1 STR, Shield Bash knock Prone/push, and Interpose Shield against DEX saves.', modifiers: [] },
-  { id: 'skill-expert', name: 'Skill Expert', category: 'general', description: '+1 to any ability, 1 skill proficiency, and 1 skill Expertise.', modifiers: [] },
+  {
+    id: 'skill-expert',
+    name: 'Skill Expert',
+    category: 'general',
+    description: '+1 to any ability, 1 skill proficiency, and 1 skill Expertise.',
+    modifiers: [],
+    choices: [
+      { kind: 'ability', count: 1, options: ['str', 'dex', 'con', 'int', 'wis', 'cha'] },
+      { kind: 'skill', count: 1, proficiencyLevel: 'proficiency' },
+      { kind: 'skill', count: 1, proficiencyLevel: 'expertise' },
+    ],
+  },
   { id: 'spell-sniper', name: 'Spell Sniper', category: 'general', description: '+1 INT, WIS, or CHA, Bypass Cover, Casting in Melee, and +60 ft. spell attack range.', modifiers: [] },
   { id: 'war-caster', name: 'War Caster', category: 'general', description: '+1 INT, WIS, or CHA, Advantage on Concentration saves, Reactive Spell, and Somatic.', modifiers: [] },
 

@@ -35,4 +35,5 @@ export interface Spell {
   alwaysPrepared?: boolean;
   description: string;
   higherLevels?: string;
+  classes?: string[];
 }

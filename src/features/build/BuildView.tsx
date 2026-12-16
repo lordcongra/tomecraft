@@ -1,10 +1,16 @@
 import { useMemo, useRef, useState, type ChangeEvent } from 'react';
-import { Upload, UserPlus, X } from 'lucide-react';
+import { SlidersHorizontal, Upload, UserPlus, X } from 'lucide-react';
 import { Badge, Button, Card, MediaImage, NumberSpinner, StatChip } from '@/components/ui';
 import { SRD_WEAPON_MASTERIES } from '@/data';
+import { ChoiceResolverModal } from '@/features/build/ChoiceResolverModal';
 import { ClassProgressionSection } from '@/features/build/ClassProgressionSection';
 import { FeatPickerSection } from '@/features/build/FeatPickerSection';
 import { IdentitySection } from '@/features/build/IdentitySection';
+import {
+  collectCharacterGrantSources,
+  getPendingGrantSources,
+  type GrantSource,
+} from '@/features/build/grantResolverUtils';
 import { useCharacterStore } from '@/store/useCharacterStore';
 import { useHomebrewStore } from '@/store/useHomebrewStore';
 import type { AbilityKey } from '@/types';
@@ -14,6 +20,7 @@ import {
   resolveClassCatalog,
   resolveFeatCatalog,
   resolveSpeciesCatalog,
+  resolveSpellCatalog,
   resolveSubclassCatalog,
 } from '@/utils/catalogResolver';
 import { createBlankCharacter } from '@/utils/characterFactory';
@@ -60,9 +67,20 @@ export function BuildView() {
   const classCatalog = useMemo(() => resolveClassCatalog(packs), [packs]);
   const subclassCatalog = useMemo(() => resolveSubclassCatalog(packs), [packs]);
   const featCatalog = useMemo(() => resolveFeatCatalog(packs), [packs]);
+  const spellCatalog = useMemo(() => resolveSpellCatalog(packs), [packs]);
+
+  const grantSources = useMemo(
+    () => (character ? collectCharacterGrantSources(character, featCatalog, speciesCatalog) : []),
+    [character, featCatalog, speciesCatalog],
+  );
+  const pendingGrants = useMemo(
+    () => (character ? getPendingGrantSources(character, featCatalog, speciesCatalog) : []),
+    [character, featCatalog, speciesCatalog],
+  );
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [portraitMap, setPortraitMap] = useState<Record<string, string>>(readMap);
+  const [activeGrantSource, setActiveGrantSource] = useState<GrantSource | null>(null);
   const [asiMode, setAsiMode] = useState<'2-1' | '1-1-1'>('2-1');
   const [plusTwo, setPlusTwo] = useState<AbilityKey>('str');
   const [plusOne, setPlusOne] = useState<AbilityKey>('con');
@@ -176,6 +194,30 @@ export function BuildView() {
         </div>
       </header>
 
+      {pendingGrants.length > 0 && (
+        <div className="tc-build__pending-banner" role="status">
+          <div className="tc-build__row-info">
+            <Badge tone="warning">Pending Choices ({pendingGrants.length})</Badge>
+            <span className="tc-build__muted">
+              Select granted spells, abilities, or skills to complete character setup.
+            </span>
+          </div>
+          <div className="tc-build__actions">
+            {pendingGrants.map((grant) => (
+              <Button
+                key={grant.sourceKey}
+                size="sm"
+                variant="secondary"
+                onClick={() => setActiveGrantSource(grant)}
+              >
+                <SlidersHorizontal size={14} aria-hidden="true" />
+                <span>{grant.label}</span>
+              </Button>
+            ))}
+          </div>
+        </div>
+      )}
+
       <div className="tc-build__grid">
         <IdentitySection
           character={character}
@@ -184,6 +226,10 @@ export function BuildView() {
           featCatalog={featCatalog}
           onUpdateCharacter={upsertCharacter}
           onBackgroundAsiApplied={handleSyncBackgroundAsiState}
+          onConfigureGrant={(sourceKey) => {
+            const found = grantSources.find((g) => g.sourceKey === sourceKey);
+            if (found) setActiveGrantSource(found);
+          }}
         />
 
         <ClassProgressionSection
@@ -258,6 +304,10 @@ export function BuildView() {
           character={character}
           featCatalog={featCatalog}
           onUpdateCharacter={upsertCharacter}
+          onConfigureGrant={(sourceKey) => {
+            const found = grantSources.find((g) => g.sourceKey === sourceKey);
+            if (found) setActiveGrantSource(found);
+          }}
         />
 
         <Card title="Weapon Masteries & Saving Throws">
@@ -297,6 +347,15 @@ export function BuildView() {
           </div>
         </Card>
       </div>
+
+      <ChoiceResolverModal
+        open={activeGrantSource !== null}
+        source={activeGrantSource}
+        character={character}
+        spellCatalog={spellCatalog}
+        onClose={() => setActiveGrantSource(null)}
+        onApply={upsertCharacter}
+      />
     </div>
   );
 }

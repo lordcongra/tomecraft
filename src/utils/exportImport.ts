@@ -160,6 +160,7 @@ export const SpellSchema = z.object({
   alwaysPrepared: z.boolean().optional(),
   description: z.string(),
   higherLevels: z.string().optional(),
+  classes: z.array(z.string()).optional(),
 });
 
 const AbilityRecordSchema = z.object({
@@ -237,6 +238,7 @@ export const CharacterSchema: z.ZodType<Character> = z.object({
     pp: z.number().int().min(0),
   }),
   customModifiers: z.array(ModifierSchema),
+  resolvedChoices: z.record(z.string(), z.array(z.string())).optional(),
   notes: z.string(),
   updatedAt: z.string(),
 });

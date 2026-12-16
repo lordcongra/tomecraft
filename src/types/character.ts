@@ -84,6 +84,7 @@ export interface Character {
     pp: number;
   };
   customModifiers: Modifier[];
+  resolvedChoices?: Record<string, string[]>;
   notes: string;
   updatedAt: string;
 }
