@@ -363,11 +363,11 @@ export function WizardClassStep(props: {
           </div>
           {renderMasteryPills()}
         </>
-      ) : (
+      ) : props.character.weaponMasteries.length > 0 ? (
         <DetailsDisclosure summary="Weapon Masteries (0 slots for this class)">
           {renderMasteryPills()}
         </DetailsDisclosure>
-      )}
+      ) : null}
     </div>
   );
 }

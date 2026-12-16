@@ -1,4 +1,6 @@
 import { SRD_CLASS_FEATURES } from '@/data/srdClassFeatures';
+import { SRD_SUBCLASS_FEATURES_A, SRD_SUBCLASS_RESOURCES_A } from '@/data/srdSubclassFeaturesA';
+import { SRD_SUBCLASS_FEATURES_B, SRD_SUBCLASS_RESOURCES_B } from '@/data/srdSubclassFeaturesB';
 import type { AbilityKey, LevelFeature, ResourcePool, ResourceTemplate } from '@/types';
 import { SKILL_ABILITY_MAP } from '@/utils/statResolver';
 
@@ -339,9 +341,27 @@ const RAW_SRD_CLASSES: readonly SrdClassTemplate[] = [
   },
 ];
 
+const SRD_SUBCLASS_FEATURES: Record<string, LevelFeature[]> = {
+  ...SRD_SUBCLASS_FEATURES_A,
+  ...SRD_SUBCLASS_FEATURES_B,
+};
+
+const SRD_SUBCLASS_RESOURCES: Record<string, ResourceTemplate[]> = {
+  ...SRD_SUBCLASS_RESOURCES_A,
+  ...SRD_SUBCLASS_RESOURCES_B,
+};
+
 export const SRD_CLASSES: readonly SrdClassTemplate[] = RAW_SRD_CLASSES.map((cls) => ({
   ...cls,
   featuresByLevel: cls.featuresByLevel ?? SRD_CLASS_FEATURES[cls.id],
+  subclasses: cls.subclasses.map((sub) => {
+    const key = `${sub.parentClassId}:${sub.id}`;
+    return {
+      ...sub,
+      featuresByLevel: sub.featuresByLevel ?? SRD_SUBCLASS_FEATURES[key],
+      resourceTemplates: sub.resourceTemplates ?? SRD_SUBCLASS_RESOURCES[key],
+    };
+  }),
 }));
 
 export const SRD_CLASS_MAP: Record<string, SrdClassTemplate> = Object.fromEntries(
