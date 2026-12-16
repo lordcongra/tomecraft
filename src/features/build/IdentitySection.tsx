@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
-import { Badge, Card, NumberSpinner } from '@/components/ui';
+import { RotateCcw } from 'lucide-react';
+import { Badge, Button, Card, NumberSpinner } from '@/components/ui';
 import {
   CUSTOM_OPTION_VALUE,
   applyBackgroundToCharacter,
@@ -10,6 +11,9 @@ import {
 import type { Character } from '@/types';
 import type { BackgroundAsiChoice } from '@/utils/adapter2014';
 import type { CatalogBackground, CatalogFeat, CatalogSpecies } from '@/utils/catalogResolver';
+
+const DEFAULT_PRIMARY_COLOR = '#d4a359';
+const DEFAULT_SECONDARY_COLOR = '#7c6ba8';
 
 export interface IdentitySectionProps {
   character: Character;
@@ -214,6 +218,50 @@ export function IdentitySection({
             </p>
           )}
         </div>
+      </div>
+
+      <div className="tc-build__theme-row">
+        <label className="tc-build__color-field">
+          <span className="tc-build__label">Primary Color</span>
+          <input
+            type="color"
+            aria-label="Primary Color"
+            className="tc-build__color-input"
+            value={character.theme?.primary ?? DEFAULT_PRIMARY_COLOR}
+            onChange={(e) =>
+              onUpdateCharacter({
+                ...character,
+                theme: { ...character.theme, primary: e.target.value },
+              })
+            }
+          />
+        </label>
+
+        <label className="tc-build__color-field">
+          <span className="tc-build__label">Secondary Color</span>
+          <input
+            type="color"
+            aria-label="Secondary Color"
+            className="tc-build__color-input"
+            value={character.theme?.secondary ?? DEFAULT_SECONDARY_COLOR}
+            onChange={(e) =>
+              onUpdateCharacter({
+                ...character,
+                theme: { ...character.theme, secondary: e.target.value },
+              })
+            }
+          />
+        </label>
+
+        <Button
+          size="sm"
+          variant="ghost"
+          disabled={!character.theme?.primary && !character.theme?.secondary}
+          onClick={() => onUpdateCharacter({ ...character, theme: undefined })}
+        >
+          <RotateCcw size={14} aria-hidden="true" />
+          <span>Reset Theme</span>
+        </Button>
       </div>
     </Card>
   );

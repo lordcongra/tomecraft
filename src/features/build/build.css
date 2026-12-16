@@ -182,3 +182,29 @@
   color: var(--text-muted);
   line-height: 1.35;
 }
+
+.tc-build__theme-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.tc-build__color-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.tc-build__color-input {
+  width: 48px;
+  height: 30px;
+  padding: 2px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-subtle);
+  background-color: var(--row-even);
+  cursor: pointer;
+}

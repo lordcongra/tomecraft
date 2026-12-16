@@ -35,7 +35,8 @@ export function NumberSpinner({
 }: NumberSpinnerProps) {
   const [draft, setDraft] = useState<string | null>(null);
 
-  const charLength = Math.max(2, String(value).length);
+  const displayText = draft !== null ? draft : String(value);
+  const charLength = Math.max(2, displayText.length);
 
   const handleStep = (direction: -1 | 1) => (e: MouseEvent<HTMLButtonElement>) => {
     const multiplier = e.shiftKey ? 10 : 1;
@@ -92,7 +93,7 @@ export function NumberSpinner({
         onChange={handleInputChange}
         onBlur={handleBlur}
         style={{
-          width: compact ? '2ch' : `${charLength + 0.5}ch`,
+          width: `${charLength + 0.5}ch`,
           backgroundColor: 'color-mix(in srgb, var(--primary) 15%, transparent)',
           color: 'var(--text-main)',
           borderRadius: '2px',

@@ -273,12 +273,14 @@
 }
 
 .number-spinner__input {
+  box-sizing: content-box;
   border: none;
   outline: none;
   padding: 2px 4px;
   font-family: var(--font-mono);
   font-size: 0.875rem;
   font-weight: 600;
+  font-variant-numeric: tabular-nums;
   text-align: center;
 }
 

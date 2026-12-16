@@ -181,12 +181,19 @@ const AbilityRecordSchema = z.object({
 });
 
 const DeathSaveCountSchema = z.union([z.literal(0), z.literal(1), z.literal(2), z.literal(3)]);
+const HexColorSchema = z.string().regex(/^#[0-9a-fA-F]{6}$/);
 
 export const CharacterSchema: z.ZodType<Character> = z.object({
   id: z.string().min(1),
   name: z.string().min(1),
   species: z.string(),
   background: z.string(),
+  theme: z
+    .object({
+      primary: HexColorSchema.optional(),
+      secondary: HexColorSchema.optional(),
+    })
+    .optional(),
   classes: z.array(
     z.object({
       classId: z.string().min(1),

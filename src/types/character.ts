@@ -35,6 +35,14 @@ export interface FeatEntry {
 }
 
 /**
+ * Optional per-character accent color overrides.
+ */
+export interface CharacterTheme {
+  primary?: string;
+  secondary?: string;
+}
+
+/**
  * Canonical 2024 D&D 5e character sheet model.
  */
 export interface Character {
@@ -42,6 +50,7 @@ export interface Character {
   name: string;
   species: string;
   background: string;
+  theme?: CharacterTheme;
   classes: ClassLevel[];
   baseAbilities: Record<AbilityKey, number>;
   abilityBonuses: Record<AbilityKey, number>;
