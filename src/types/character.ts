@@ -74,6 +74,7 @@ export interface Character {
   feats: FeatEntry[];
   resources: ResourcePool[];
   spellSlots: SpellSlotPool[];
+  spellSlotsManualOverride?: boolean;
   spells: Spell[];
   inventory: Item[];
   currency: {

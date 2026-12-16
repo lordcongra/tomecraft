@@ -8,44 +8,60 @@ import {
   removeClassFromCharacter,
   splitCatalogBySource,
 } from '@/features/build/buildUtils';
+import { LevelUpModal } from '@/features/build/LevelUpModal';
+import { syncCharacterSpellSlots } from '@/features/build/levelUpUtils';
 import type { Character, ClassLevel } from '@/types';
-import type { CatalogClass, CatalogSubclass } from '@/utils/catalogResolver';
+import type { CatalogClass, CatalogFeat, CatalogSubclass } from '@/utils/catalogResolver';
 
 export interface ClassProgressionSectionProps {
   character: Character;
   classCatalog: readonly CatalogClass[];
   subclassCatalog: readonly CatalogSubclass[];
-  onUpdateCharacter: (next: Character) => void;
+  featCatalog: readonly CatalogFeat[];
+  onUpdateCharacter: (next: Character, pendingGrantKey?: string) => void;
 }
 
 export function ClassProgressionSection({
   character,
   classCatalog,
   subclassCatalog,
+  featCatalog,
   onUpdateCharacter,
 }: ClassProgressionSectionProps) {
   const [selectedClassId, setSelectedClassId] = useState(classCatalog[0]?.id ?? 'fighter');
   const [customSubclassMap, setCustomSubclassMap] = useState<Record<string, boolean>>({});
+  const [levelUpPrompt, setLevelUpPrompt] = useState<{ classId: string; newLevel: number } | null>(null);
 
   const groupedClasses = useMemo(() => splitCatalogBySource(classCatalog), [classCatalog]);
 
   const handleAddClass = () => {
     const cls = classCatalog.find((c) => c.id === selectedClassId);
     if (!cls) return;
-    onUpdateCharacter(addClassToCharacter(character, cls));
+    onUpdateCharacter(syncCharacterSpellSlots(addClassToCharacter(character, cls)));
   };
 
   const handleUpdateClass = (classId: string, patch: Partial<ClassLevel>) => {
-    onUpdateCharacter({
+    const next = {
       ...character,
       classes: character.classes.map((cls) => (cls.classId === classId ? { ...cls, ...patch } : cls)),
-    });
+    };
+    onUpdateCharacter(syncCharacterSpellSlots(next));
+  };
+
+  const handleLevelChange = (cls: ClassLevel, nextLevel: number) => {
+    if (nextLevel > cls.level) {
+      setLevelUpPrompt({ classId: cls.classId, newLevel: nextLevel });
+      return;
+    }
+    if (nextLevel < cls.level) {
+      handleUpdateClass(cls.classId, { level: nextLevel });
+    }
   };
 
   const handleSubclassChange = (classId: string, value: string, matchingSubclasses: readonly CatalogSubclass[]) => {
     if (value === '') {
       setCustomSubclassMap((prev) => ({ ...prev, [classId]: false }));
-      onUpdateCharacter(applySubclassToCharacter(character, classId, null));
+      onUpdateCharacter(syncCharacterSpellSlots(applySubclassToCharacter(character, classId, null)));
       return;
     }
     if (value === CUSTOM_OPTION_VALUE) {
@@ -54,7 +70,7 @@ export function ClassProgressionSection({
     }
     const found = matchingSubclasses.find((s) => s.id === value) ?? null;
     setCustomSubclassMap((prev) => ({ ...prev, [classId]: false }));
-    onUpdateCharacter(applySubclassToCharacter(character, classId, found));
+    onUpdateCharacter(syncCharacterSpellSlots(applySubclassToCharacter(character, classId, found)));
   };
 
   return (
@@ -133,7 +149,9 @@ export function ClassProgressionSection({
                       value={cls.subclassName ?? ''}
                       onChange={(e) =>
                         onUpdateCharacter(
-                          applySubclassToCharacter(character, cls.classId, null, e.target.value),
+                          syncCharacterSpellSlots(
+                            applySubclassToCharacter(character, cls.classId, null, e.target.value),
+                          ),
                         )
                       }
                     />
@@ -145,7 +163,7 @@ export function ClassProgressionSection({
                     max={20}
                     compact
                     value={cls.level}
-                    onChange={(level) => handleUpdateClass(cls.classId, { level })}
+                    onChange={(level) => handleLevelChange(cls, level)}
                   />
 
                   <Button
@@ -153,7 +171,9 @@ export function ClassProgressionSection({
                     variant="danger"
                     onClick={() =>
                       onUpdateCharacter(
-                        removeClassFromCharacter(character, cls.classId, classCatalog, subclassCatalog),
+                        syncCharacterSpellSlots(
+                          removeClassFromCharacter(character, cls.classId, classCatalog, subclassCatalog),
+                        ),
                       )
                     }
                     aria-label={`Remove ${cls.className}`}
@@ -242,6 +262,25 @@ export function ClassProgressionSection({
           </Button>
         </div>
       </div>
+
+      <LevelUpModal
+        open={levelUpPrompt !== null}
+        character={character}
+        targetClass={
+          levelUpPrompt
+            ? character.classes.find((c) => c.classId === levelUpPrompt.classId) ?? null
+            : null
+        }
+        newLevel={levelUpPrompt?.newLevel ?? 1}
+        classCatalog={classCatalog}
+        subclassCatalog={subclassCatalog}
+        featCatalog={featCatalog}
+        onClose={() => setLevelUpPrompt(null)}
+        onConfirm={(next, pendingGrantKey) => {
+          setLevelUpPrompt(null);
+          onUpdateCharacter(next, pendingGrantKey);
+        }}
+      />
     </Card>
   );
 }

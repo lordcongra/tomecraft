@@ -270,3 +270,36 @@
   background-color: var(--panel-bg);
   border: 1px solid var(--semantic-warning);
 }
+
+.tc-build__mode-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px;
+  border-radius: var(--radius-sm);
+  background-color: var(--row-even);
+  border: 1px solid var(--border-subtle);
+}
+
+.tc-build__wizard {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.tc-build__wizard-steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.tc-build__wizard-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border-subtle);
+}

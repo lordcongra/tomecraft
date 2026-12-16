@@ -1,10 +1,12 @@
-import { useMemo, useRef, useState, type ChangeEvent } from 'react';
-import { SlidersHorizontal, Upload, UserPlus, X } from 'lucide-react';
-import { Badge, Button, Card, MediaImage, NumberSpinner, StatChip } from '@/components/ui';
+import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
+import { SlidersHorizontal, Sparkles, Upload, UserPlus, X } from 'lucide-react';
+import { Badge, Button, Card, MediaImage, StatChip } from '@/components/ui';
 import { SRD_WEAPON_MASTERIES } from '@/data';
+import { BuildAbilitiesCard } from '@/features/build/BuildAbilitiesCard';
 import { ChoiceResolverModal } from '@/features/build/ChoiceResolverModal';
 import { ClassProgressionSection } from '@/features/build/ClassProgressionSection';
 import { FeatPickerSection } from '@/features/build/FeatPickerSection';
+import { GuidedBuilderWizard } from '@/features/build/GuidedBuilderWizard';
 import { IdentitySection } from '@/features/build/IdentitySection';
 import {
   collectCharacterGrantSources,
@@ -86,6 +88,16 @@ export function BuildView() {
   const [plusOne, setPlusOne] = useState<AbilityKey>('con');
   const [tripleAsi, setTripleAsi] = useState<[AbilityKey, AbilityKey, AbilityKey]>(['str', 'dex', 'con']);
   const [asiError, setAsiError] = useState<string | null>(null);
+  const isBlankStarter = Boolean(
+    character && character.classes.length === 0 && !character.species && !character.background,
+  );
+  const [builderMode, setBuilderMode] = useState<'guided' | 'freeform'>(() =>
+    isBlankStarter ? 'guided' : 'freeform',
+  );
+
+  useEffect(() => {
+    setBuilderMode(isBlankStarter ? 'guided' : 'freeform');
+  }, [character?.id]);
 
   if (!character || !stats) {
     return (
@@ -160,6 +172,23 @@ export function BuildView() {
           </div>
         </div>
         <div className="tc-build__actions">
+          <div className="tc-build__mode-toggle" role="group" aria-label="Builder mode">
+            <Button
+              size="sm"
+              variant={builderMode === 'guided' ? 'primary' : 'ghost'}
+              onClick={() => setBuilderMode('guided')}
+            >
+              <Sparkles size={14} aria-hidden="true" />
+              <span>Guided</span>
+            </Button>
+            <Button
+              size="sm"
+              variant={builderMode === 'freeform' ? 'primary' : 'ghost'}
+              onClick={() => setBuilderMode('freeform')}
+            >
+              <span>Freeform</span>
+            </Button>
+          </div>
           <select
             aria-label="Active character"
             className="tc-build__select"
@@ -218,6 +247,26 @@ export function BuildView() {
         </div>
       )}
 
+      {builderMode === 'guided' ? (
+        <GuidedBuilderWizard
+          character={character}
+          stats={stats}
+          speciesCatalog={speciesCatalog}
+          backgroundCatalog={backgroundCatalog}
+          classCatalog={classCatalog}
+          subclassCatalog={subclassCatalog}
+          featCatalog={featCatalog}
+          grantSources={grantSources}
+          pendingGrants={pendingGrants}
+          onUpdateCharacter={upsertCharacter}
+          onConfigureGrant={(sourceKey) => {
+            const found = grantSources.find((g) => g.sourceKey === sourceKey);
+            if (found) setActiveGrantSource(found);
+          }}
+          onComplete={() => setBuilderMode('freeform')}
+        />
+      ) : (
+        <>
       <div className="tc-build__grid">
         <IdentitySection
           character={character}
@@ -236,68 +285,33 @@ export function BuildView() {
           character={character}
           classCatalog={classCatalog}
           subclassCatalog={subclassCatalog}
-          onUpdateCharacter={upsertCharacter}
+          featCatalog={featCatalog}
+          onUpdateCharacter={(next, pendingGrantKey) => {
+            upsertCharacter(next);
+            if (pendingGrantKey) {
+              const nextSources = collectCharacterGrantSources(next, featCatalog, speciesCatalog);
+              const found = nextSources.find((g) => g.sourceKey === pendingGrantKey);
+              if (found) setActiveGrantSource(found);
+            }
+          }}
         />
       </div>
 
-      <Card title="Base Abilities & 2024 Background ASIs">
-        <div className="tc-build__abilities">
-          {ABILITY_KEYS.map((key) => {
-            const resolved = stats.abilities[key];
-            const bgBonus = character.abilityBonuses[key];
-            return (
-              <div key={key} className="tc-build__ability-card">
-                <span className="tc-build__label">{key.toUpperCase()}</span>
-                <NumberSpinner
-                  ariaLabel={`Base ${key.toUpperCase()}`}
-                  min={1}
-                  max={30}
-                  value={character.baseAbilities[key]}
-                  onChange={(val) => upsertCharacter({ ...character, baseAbilities: { ...character.baseAbilities, [key]: val } })}
-                />
-                <span className="tc-build__ability-total">{resolved.score} ({resolved.modifier >= 0 ? `+${resolved.modifier}` : resolved.modifier})</span>
-                {bgBonus > 0 && <Badge tone="primary">BG +{bgBonus}</Badge>}
-              </div>
-            );
-          })}
-        </div>
-
-        <div className="tc-build__row" style={{ marginTop: 12 }}>
-          <div className="tc-build__actions">
-            <Button size="sm" variant={asiMode === '2-1' ? 'primary' : 'ghost'} onClick={() => setAsiMode('2-1')}>+2 / +1</Button>
-            <Button size="sm" variant={asiMode === '1-1-1' ? 'primary' : 'ghost'} onClick={() => setAsiMode('1-1-1')}>+1 / +1 / +1</Button>
-            {asiMode === '2-1' ? (
-              <>
-                <select aria-label="Background +2 ability" className="tc-build__select" style={{ width: 'auto' }} value={plusTwo} onChange={(e) => setPlusTwo(e.target.value as AbilityKey)}>
-                  {ABILITY_KEYS.map((k) => <option key={k} value={k}>+2 {k.toUpperCase()}</option>)}
-                </select>
-                <select aria-label="Background +1 ability" className="tc-build__select" style={{ width: 'auto' }} value={plusOne} onChange={(e) => setPlusOne(e.target.value as AbilityKey)}>
-                  {ABILITY_KEYS.map((k) => <option key={k} value={k}>+1 {k.toUpperCase()}</option>)}
-                </select>
-              </>
-            ) : (
-              ([0, 1, 2] as const).map((idx) => (
-                <select
-                  key={idx}
-                  aria-label={`Background +1 ability ${idx + 1}`}
-                  className="tc-build__select"
-                  style={{ width: 'auto' }}
-                  value={tripleAsi[idx]}
-                  onChange={(e) => {
-                    const next = [...tripleAsi] as [AbilityKey, AbilityKey, AbilityKey];
-                    next[idx] = e.target.value as AbilityKey;
-                    setTripleAsi(next);
-                  }}
-                >
-                  {ABILITY_KEYS.map((k) => <option key={k} value={k}>+1 {k.toUpperCase()}</option>)}
-                </select>
-              ))
-            )}
-          </div>
-          <Button size="sm" variant="secondary" onClick={handleApplyBackgroundAsi}>Apply Background ASI</Button>
-        </div>
-        {asiError && <p className="tc-build__error">{asiError}</p>}
-      </Card>
+      <BuildAbilitiesCard
+        character={character}
+        stats={stats}
+        asiMode={asiMode}
+        plusTwo={plusTwo}
+        plusOne={plusOne}
+        tripleAsi={tripleAsi}
+        asiError={asiError}
+        onUpdateCharacter={upsertCharacter}
+        onAsiModeChange={setAsiMode}
+        onPlusTwoChange={setPlusTwo}
+        onPlusOneChange={setPlusOne}
+        onTripleAsiChange={setTripleAsi}
+        onApplyBackgroundAsi={handleApplyBackgroundAsi}
+      />
 
       <div className="tc-build__grid">
         <FeatPickerSection
@@ -347,6 +361,8 @@ export function BuildView() {
           </div>
         </Card>
       </div>
+        </>
+      )}
 
       <ChoiceResolverModal
         open={activeGrantSource !== null}

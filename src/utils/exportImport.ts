@@ -228,6 +228,7 @@ export const CharacterSchema: z.ZodType<Character> = z.object({
   ),
   resources: z.array(ResourcePoolSchema),
   spellSlots: z.array(SpellSlotPoolSchema),
+  spellSlotsManualOverride: z.boolean().optional(),
   spells: z.array(SpellSchema),
   inventory: z.array(ItemSchema),
   currency: z.object({

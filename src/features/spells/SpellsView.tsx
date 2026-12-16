@@ -1,6 +1,7 @@
 import { useMemo, useRef, useState, type ChangeEvent } from 'react';
-import { Flame, Hammer, Minus, Plus, Trash2, Upload } from 'lucide-react';
+import { Flame, Hammer, Lock, Minus, Plus, RefreshCw, Trash2, Upload } from 'lucide-react';
 import { Badge, Button, Card, MediaImage, NumberSpinner, StatChip } from '@/components/ui';
+import { computeSpellSlotPools } from '@/features/build/levelUpUtils';
 import { useCharacterStore } from '@/store/useCharacterStore';
 import { useHomebrewStore } from '@/store/useHomebrewStore';
 import { useUiStore } from '@/store/useUiStore';
@@ -74,6 +75,26 @@ export function SpellsView() {
     upsertCharacter({ ...character, spellSlots });
   };
 
+  const handleToggleSlotOverride = () => {
+    const nextOverride = !character.spellSlotsManualOverride;
+    const nextSlots = nextOverride
+      ? character.spellSlots
+      : computeSpellSlotPools(character.classes, character.spellSlots);
+    upsertCharacter({
+      ...character,
+      spellSlotsManualOverride: nextOverride || undefined,
+      spellSlots: nextSlots,
+    });
+  };
+
+  const handleSyncSlotsFromClasses = () => {
+    upsertCharacter({
+      ...character,
+      spellSlotsManualOverride: undefined,
+      spellSlots: computeSpellSlotPools(character.classes, character.spellSlots),
+    });
+  };
+
   const handleAddCatalogSpell = () => {
     const tpl = catalogSpells.find((s) => s.id === selectedSpellId) ?? catalogSpells[0];
     if (!tpl || character.spells.some((s) => s.id === tpl.id)) return;
@@ -145,15 +166,34 @@ export function SpellsView() {
 
       <Card title="Standard Spell Slots & Pact Magic">
         <div className="tc-spells__stack">
-          <div className="tc-spells__actions">
-            <select aria-label="Spell slot level" className="tc-spells__select" style={{ width: 'auto' }} value={slotLevel} onChange={(e) => setSlotLevel(Number.parseInt(e.target.value, 10) as SpellSlotPool['level'])}>
-              {SPELL_LEVELS.map((lvl) => <option key={lvl} value={lvl}>Level {lvl}</option>)}
-            </select>
-            <NumberSpinner ariaLabel="Max spell slots" min={1} max={9} value={slotMax} onChange={setSlotMax} />
-            <Button size="sm" variant={slotIsPact ? 'primary' : 'ghost'} onClick={() => setSlotIsPact((p) => !p)}>
-              {slotIsPact ? 'Pact Slot (Short Rest)' : 'Standard Slot (Long Rest)'}
-            </Button>
-            <Button size="sm" variant="secondary" onClick={handleUpsertSlotPool}><Plus size={14} aria-hidden="true" /><span>Set Slot Pool</span></Button>
+          <div className="tc-spells__actions" style={{ justifyContent: 'space-between' }}>
+            <div className="tc-spells__actions">
+              <select aria-label="Spell slot level" className="tc-spells__select" style={{ width: 'auto' }} value={slotLevel} onChange={(e) => setSlotLevel(Number.parseInt(e.target.value, 10) as SpellSlotPool['level'])}>
+                {SPELL_LEVELS.map((lvl) => <option key={lvl} value={lvl}>Level {lvl}</option>)}
+              </select>
+              <NumberSpinner ariaLabel="Max spell slots" min={1} max={9} value={slotMax} onChange={setSlotMax} />
+              <Button size="sm" variant={slotIsPact ? 'primary' : 'ghost'} onClick={() => setSlotIsPact((p) => !p)}>
+                {slotIsPact ? 'Pact Slot (Short Rest)' : 'Standard Slot (Long Rest)'}
+              </Button>
+              <Button size="sm" variant="secondary" onClick={handleUpsertSlotPool}><Plus size={14} aria-hidden="true" /><span>Set Slot Pool</span></Button>
+            </div>
+            <div className="tc-spells__actions">
+              <Button
+                size="sm"
+                variant={character.spellSlotsManualOverride ? 'secondary' : 'ghost'}
+                onClick={handleToggleSlotOverride}
+                title="Toggle between automatic 2024 class spell slot calculation and manual slot editing"
+              >
+                <Lock size={14} aria-hidden="true" />
+                <span>{character.spellSlotsManualOverride ? 'Manual Override' : 'Auto-Sync (2024)'}</span>
+              </Button>
+              {character.classes.length > 0 && (
+                <Button size="sm" variant="ghost" onClick={handleSyncSlotsFromClasses}>
+                  <RefreshCw size={14} aria-hidden="true" />
+                  <span>Sync from Classes</span>
+                </Button>
+              )}
+            </div>
           </div>
 
           <div className="tc-spells__slot-grid">
