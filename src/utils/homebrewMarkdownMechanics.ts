@@ -1,38 +1,21 @@
-import type { ActionEconomy } from '@/types';
-import { SKILL_ABILITY_MAP } from '@/utils/statResolver';
-
-const ABILITY_NAME_TO_KEY: Record<string, string> = {
-  strength: 'str',
-  str: 'str',
-  dexterity: 'dex',
-  dex: 'dex',
-  constitution: 'con',
-  con: 'con',
-  intelligence: 'int',
-  int: 'int',
-  wisdom: 'wis',
-  wis: 'wis',
-  charisma: 'cha',
-  cha: 'cha',
-};
-
-const DAMAGE_TYPES = new Set([
-  'acid',
-  'bludgeoning',
-  'cold',
-  'fire',
-  'force',
-  'lightning',
-  'necrotic',
-  'piercing',
-  'poison',
-  'psychic',
-  'radiant',
-  'slashing',
-  'thunder',
-]);
-
-const KNOWN_SKILLS = Object.keys(SKILL_ABILITY_MAP);
+import type {
+  ActionEconomy,
+  TraitChoiceGrant,
+  TraitResourceGrant,
+  TraitSenses,
+  TraitSpeeds,
+  TraitSpellGrant,
+} from '@/types';
+import {
+  ABILITY_NAME_TO_KEY,
+  DAMAGE_TYPES,
+  extractChoicesFromProse,
+  extractResourceFromProse,
+  extractSensesSpeedsAndType,
+  normalizeSkillSlug,
+  splitListItems,
+} from '@/utils/homebrewMarkdownMechanicsUtils';
+import { extractSpellGrantsFromProse } from '@/utils/homebrewMarkdownSpellUtils';
 
 export function stripMarkdownFormatting(text: string): string {
   return text
@@ -43,24 +26,6 @@ export function stripMarkdownFormatting(text: string): string {
     .replace(/_(.+?)_/g, '$1')
     .replace(/`(.+?)`/g, '$1')
     .trim();
-}
-
-function normalizeSkillSlug(raw: string): string | null {
-  const cleaned = raw
-    .trim()
-    .toLowerCase()
-    .replace(/\s+checks?$/i, '')
-    .replace(/\s+skill$/i, '')
-    .replace(/^the\s+/i, '')
-    .replace(/\s+/g, '-');
-  return KNOWN_SKILLS.includes(cleaned) ? cleaned : null;
-}
-
-function splitListItems(raw: string): string[] {
-  return raw
-    .split(/,|\band\b|\bor\b/i)
-    .map((part) => part.trim())
-    .filter(Boolean);
 }
 
 function resolveStatTargetFromProse(raw: string): string | null {
@@ -75,7 +40,11 @@ function resolveStatTargetFromProse(raw: string): string | null {
   if (cleaned === 'climbing speed' || cleaned === 'climb speed') return 'speed.climb';
   if (cleaned === 'hp' || cleaned === 'max hp' || cleaned === 'hit points') return 'maxHp';
   if (cleaned === 'spell save dc') return 'spellSaveDc';
-  if (cleaned === 'spell attack' || cleaned === 'spell attack rolls' || cleaned === 'spell attack bonus') {
+  if (
+    cleaned === 'spell attack' ||
+    cleaned === 'spell attack rolls' ||
+    cleaned === 'spell attack bonus'
+  ) {
     return 'spellAttackBonus';
   }
   if (cleaned === 'attack' || cleaned === 'attack rolls' || cleaned === 'attack bonus') {
@@ -109,6 +78,13 @@ export interface DetectedMechanics {
   detectedDarkvision?: number;
   actionEconomy?: ActionEconomy;
   grantedSpells?: string[];
+  spellGrants?: TraitSpellGrant[];
+  choices?: TraitChoiceGrant[];
+  resource?: TraitResourceGrant;
+  creatureTypeOverride?: string;
+  senses?: TraitSenses;
+  speeds?: TraitSpeeds;
+  repeatable?: boolean;
 }
 
 export function detectActionEconomyFromProse(prose: string): ActionEconomy | undefined {
@@ -126,31 +102,21 @@ export function detectActionEconomyFromProse(prose: string): ActionEconomy | und
 }
 
 export function extractGrantedSpellsFromProse(prose: string): string[] {
-  const spells = new Set<string>();
-  const parenSpellRegex = /\(\*([A-Z][A-Za-z'\s-]+?)\*\)/g;
-  for (const match of prose.matchAll(parenSpellRegex)) {
-    const spellName = match[1].trim();
-    if (spellName) spells.add(spellName);
-  }
-  const castSpellRegex = /\bcast\s+(?:the\s+)?\*([A-Z][A-Za-z'\s-]+?)\*/g;
-  for (const match of prose.matchAll(castSpellRegex)) {
-    const spellName = match[1].trim();
-    if (spellName) spells.add(spellName);
-  }
-  return [...spells];
+  const cleanProse = stripMarkdownFormatting(prose);
+  return extractSpellGrantsFromProse(prose, cleanProse).grantedSpells;
 }
 
 /**
- * Scan prose rules text for D&D 5e mechanical keywords and emit modifier shorthand lines.
+ * Scan prose rules text for D&D 5e mechanical keywords and emit modifier shorthand lines
+ * along with structured 2024 mechanics (spell grants, choices, resources, senses, speeds).
  */
 export function detectMechanicsFromProse(prose: string): DetectedMechanics {
   const shorthandSet = new Set<string>();
   const summarySet = new Set<string>();
-  let detectedDarkvision: number | undefined;
-
   const cleanProse = stripMarkdownFormatting(prose);
 
-  const resistanceRegex = /\bresistan(?:ce|t)\s+to\s+([a-z,\s]+?)(?:\s+damage|\.|;|,|\band\b\s+(?:you|your)|$)/gi;
+  const resistanceRegex =
+    /\bresistan(?:ce|t)\s+to\s+([a-z,\s]+?)(?:\s+damage|\.|;|,|\band\b\s+(?:you|your)|$)/gi;
   for (const match of cleanProse.matchAll(resistanceRegex)) {
     for (const part of splitListItems(match[1])) {
       const dmg = part.toLowerCase();
@@ -161,7 +127,8 @@ export function detectMechanicsFromProse(prose: string): DetectedMechanics {
     }
   }
 
-  const immunityRegex = /\bimmun(?:e|ity)\s+to\s+([a-z,\s]+?)(?:\s+damage|\.|;|,|\band\b\s+(?:you|your)|$)/gi;
+  const immunityRegex =
+    /\bimmun(?:e|ity)\s+to\s+([a-z,\s]+?)(?:\s+damage|\.|;|,|\band\b\s+(?:you|your)|$)/gi;
   for (const match of cleanProse.matchAll(immunityRegex)) {
     for (const part of splitListItems(match[1])) {
       const dmg = part.toLowerCase();
@@ -172,22 +139,36 @@ export function detectMechanicsFromProse(prose: string): DetectedMechanics {
     }
   }
 
-  const advRegex = /\badvantage\s+on\s+([^.;]+?)(?:\.|;|,|\bwhen\b|\bwhile\b|\bagainst\b|$)/gi;
+  const advRegex =
+    /\badvantage\s+on\s+([^.;]+?)(?:\s+(against\s+[^.;,]+))?(?:\.|;|,|\bwhen\b|\bwhile\b|$)/gi;
   for (const match of cleanProse.matchAll(advRegex)) {
-    const targetPhrase = match[1].trim();
+    const rawTarget = match[1].trim();
+    const againstSplit = /^(.*?)\s+(against\s+.+)$/i.exec(rawTarget);
+    const targetPhrase = againstSplit ? againstSplit[1].trim() : rawTarget;
+    const againstClause = (match[2] ?? againstSplit?.[2])?.trim();
+
     if (/saving\s+throws?/i.test(targetPhrase)) {
-      const abilitySaveMatch = /\b(strength|dexterity|constitution|intelligence|wisdom|charisma|str|dex|con|int|wis|cha)\b/i.exec(
-        targetPhrase,
-      );
+      const abilitySaveMatch =
+        /\b(strength|dexterity|constitution|intelligence|wisdom|charisma|str|dex|con|int|wis|cha)\b/i.exec(
+          targetPhrase,
+        );
       if (abilitySaveMatch) {
         const ab = ABILITY_NAME_TO_KEY[abilitySaveMatch[1].toLowerCase()];
         if (ab) {
           shorthandSet.add(`advantage save.${ab}`);
-          summarySet.add(`Advantage on ${ab.toUpperCase()} saving throws`);
+          summarySet.add(
+            againstClause
+              ? `Advantage on ${ab.toUpperCase()} saving throws ${againstClause}`
+              : `Advantage on ${ab.toUpperCase()} saving throws`,
+          );
         }
       } else {
         shorthandSet.add('advantage all saves');
-        summarySet.add('Advantage on saving throws');
+        summarySet.add(
+          againstClause
+            ? `Advantage on saving throws ${againstClause}`
+            : 'Advantage on saving throws',
+        );
       }
       continue;
     }
@@ -207,24 +188,9 @@ export function detectMechanicsFromProse(prose: string): DetectedMechanics {
     }
   }
 
-  const dvMatch = /\bdarkvision\b[^.;\d]*(\d+)\s*(?:feet|ft\.?)/i.exec(cleanProse);
-  if (dvMatch) {
-    const range = Number.parseInt(dvMatch[1], 10);
-    if (!Number.isNaN(range) && range > 0) {
-      detectedDarkvision = range;
-      summarySet.add(`Darkvision ${range} ft.`);
-    }
-  }
-
-  if (/\b(?:learn|know)\s+one\s+cantrip\b|\bchoose\s+one\s+cantrip\b/i.test(cleanProse)) {
-    summarySet.add('Grants 1 Cantrip');
-  }
-  if (/\bcast\s+(?:it|this\s+spell|that\s+spell|[a-z\s]+?)\s+once\b[^.]*\blong\s+rest\b/i.test(cleanProse)) {
-    summarySet.add('Innate Spellcasting (1/Long Rest)');
-  }
-
   const profRegex = /\bproficiency\s+(?:in|with)\s+(?:the\s+)?([^.;]+?)(?:\s+skills?|\.|;|$)/gi;
   for (const match of cleanProse.matchAll(profRegex)) {
+    if (/\bof\s+your\s+choice\b|\bfollowing\s+skills?\b/i.test(match[1])) continue;
     for (const part of splitListItems(match[1])) {
       const slug = normalizeSkillSlug(part);
       if (slug) {
@@ -236,6 +202,7 @@ export function detectMechanicsFromProse(prose: string): DetectedMechanics {
 
   const expRegex = /\bexpertise\s+(?:in|with)\s+(?:the\s+)?([^.;]+?)(?:\s+skills?|\.|;|$)/gi;
   for (const match of cleanProse.matchAll(expRegex)) {
+    if (/\bof\s+your\s+choice\b|\bfollowing\s+skills?\b/i.test(match[1])) continue;
     for (const part of splitListItems(match[1])) {
       const slug = normalizeSkillSlug(part);
       if (slug) {
@@ -245,7 +212,8 @@ export function detectMechanicsFromProse(prose: string): DetectedMechanics {
     }
   }
 
-  const bonusRegex = /([+-]\d+)\s+(?:bonus\s+)?to\s+(?:your\s+)?([a-z\s]+?)(?:\.|;|,|\band\b|\bwhile\b|\bwhen\b|\buntil\b|\bfor\b|$)/gi;
+  const bonusRegex =
+    /([+-]\d+)\s+(?:bonus\s+)?to\s+(?:your\s+)?([a-z\s]+?)(?:\.|;|,|\band\b|\bwhile\b|\bwhen\b|\buntil\b|\bfor\b|$)/gi;
   for (const match of cleanProse.matchAll(bonusRegex)) {
     const val = Number.parseInt(match[1], 10);
     const target = resolveStatTargetFromProse(match[2]);
@@ -265,16 +233,50 @@ export function detectMechanicsFromProse(prose: string): DetectedMechanics {
     summarySet.add('Action Economy: Action');
   }
 
-  const grantedSpells = extractGrantedSpellsFromProse(prose);
-  for (const spell of grantedSpells) {
+  const spellResult = extractSpellGrantsFromProse(prose, cleanProse);
+  for (const spell of spellResult.grantedSpells) {
     summarySet.add(`Granted Spell: ${spell}`);
   }
+  for (const sum of spellResult.summaries) {
+    summarySet.add(sum);
+  }
+
+  const choiceResult = extractChoicesFromProse(cleanProse);
+  for (const sum of choiceResult.summaries) {
+    summarySet.add(sum);
+  }
+
+  const resourceResult = extractResourceFromProse(cleanProse);
+  if (resourceResult.summary) {
+    summarySet.add(resourceResult.summary);
+  }
+
+  const envResult = extractSensesSpeedsAndType(cleanProse);
+  for (const sh of envResult.shorthand) {
+    shorthandSet.add(sh);
+  }
+  for (const sum of envResult.summaries) {
+    summarySet.add(sum);
+  }
+
+  const detectedDarkvision = envResult.senses?.darkvision;
 
   return {
     suggestedShorthand: [...shorthandSet],
     mechanicsSummary: [...summarySet],
     detectedDarkvision,
     ...(actionEconomy ? { actionEconomy } : {}),
-    ...(grantedSpells.length > 0 ? { grantedSpells } : {}),
+    ...(spellResult.grantedSpells.length > 0
+      ? { grantedSpells: spellResult.grantedSpells }
+      : {}),
+    ...(spellResult.spellGrants.length > 0 ? { spellGrants: spellResult.spellGrants } : {}),
+    ...(choiceResult.choices.length > 0 ? { choices: choiceResult.choices } : {}),
+    ...(resourceResult.resource ? { resource: resourceResult.resource } : {}),
+    ...(envResult.creatureTypeOverride
+      ? { creatureTypeOverride: envResult.creatureTypeOverride }
+      : {}),
+    ...(envResult.senses ? { senses: envResult.senses } : {}),
+    ...(envResult.speeds ? { speeds: envResult.speeds } : {}),
+    ...(envResult.repeatable ? { repeatable: envResult.repeatable } : {}),
   };
 }

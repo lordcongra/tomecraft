@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   detectMechanicsFromProse,
   parseHomebrewMarkdown,
+  parseSingleTraitMarkdown,
 } from '@/utils/homebrewMarkdownParser';
 
 const WECHSELKIND_MARKDOWN = `
@@ -194,5 +195,133 @@ You can cast *Mending* as a cantrip.
     const helpingHand = parsed.traits[4];
     expect(helpingHand.category).toBe('roleplaying');
     expect(helpingHand.grantedSpells).toEqual(['Mending']);
+  });
+
+  it('detects Wechselkind-style traits: Artificial Form, Magical Fortification, Helping Hand (repeatable), and Magical Savvy', () => {
+    const md = `
+## Wechselkind
+- **Creature Type:** Fey
+- **Size:** Small
+- **Speed:** 30 feet
+
+## Artificial Form
+*Type: Heritage Trait/Combat*
+
+You are a Construct rather than a Humanoid. Reduce your Speed by 5 feet. You gain blindsight out to 10 feet and tremorsense out to 30 feet.
+
+## Magical Fortification
+*Type: Heritage Trait/Combat*
+
+You have advantage on saving throws against spells and other magical effects. You can use this trait a number of times equal to your Proficiency Bonus, and you regain all expended uses when you finish a Long Rest.
+
+## Helping Hand
+*Type: Heritage Trait/Roleplaying*
+
+You know the *Mending* cantrip. If you take this trait twice, you also gain proficiency with artisan's tools of your choice.
+
+## Magical Savvy
+*Type: Heritage Trait/Roleplaying*
+
+You learn one cantrip of your choice from the Wizard spell list and one level 1 Divination spell. Intelligence, Wisdom, or Charisma is your spellcasting ability for these spells.
+`;
+    const parsed = parseHomebrewMarkdown(md);
+    expect(parsed.traits).toHaveLength(4);
+
+    const artificial = parsed.traits[0];
+    expect(artificial.creatureTypeOverride).toBe('Construct');
+    expect(artificial.speeds?.walkDelta).toBe(-5);
+    expect(artificial.suggestedShorthand).toContain('-5 speed.walk');
+    expect(artificial.senses).toEqual({ blindsight: 10, tremorsense: 30 });
+
+    const fortification = parsed.traits[1];
+    expect(fortification.suggestedShorthand).toContain('advantage all saves');
+    expect(fortification.mechanicsSummary).toContain(
+      'Advantage on saving throws against spells and other magical effects',
+    );
+    expect(fortification.resource).toEqual({ usesFormula: 'pb', recharge: 'long' });
+
+    const helping = parsed.traits[2];
+    expect(helping.grantedSpells).toContain('Mending');
+    expect(helping.spellGrants?.[0]).toMatchObject({ spellName: 'Mending', spellLevel: 0 });
+    expect(helping.repeatable).toBe(true);
+    expect(helping.choices).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ kind: 'tool', count: 1 }),
+      ]),
+    );
+
+    const savvy = parsed.traits[3];
+    expect(savvy.spellGrants).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ spellLevel: 0, spellList: 'Wizard', abilityRule: 'choice' }),
+        expect.objectContaining({ spellLevel: 1, schools: ['divination'], abilityRule: 'choice' }),
+      ]),
+    );
+  });
+
+  it('detects 2024 level 1/3/5 spell progression, subclass/school pools, PB resources, and player choices', () => {
+    const detected = detectMechanicsFromProse(
+      [
+        'You know the *Thaumaturgy* cantrip.',
+        'Starting at 3rd level, you always have *Command* prepared, and you can cast it once per Long Rest without a spell slot.',
+        'Starting at 5th level, you always have *Zone of Truth* prepared.',
+        'You also learn one cantrip from the Illusion or Enchantment school from the Trickery Domain expanded spell list, using your class\'s spellcasting ability.',
+        'Choose an ability score: Strength, Dexterity, or Constitution. You gain proficiency in two skills of your choice and choose a damage type.',
+        'You can use this feature a number of times equal to twice your Proficiency Bonus, regaining expended uses when you finish a Short or Long Rest.',
+      ].join(' '),
+    );
+
+    expect(detected.grantedSpells).toEqual(['Thaumaturgy', 'Command', 'Zone of Truth']);
+    expect(detected.spellGrants).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ spellName: 'Thaumaturgy', spellLevel: 0, abilityRule: 'class-tied' }),
+        expect.objectContaining({
+          spellName: 'Command',
+          unlockLevel: 3,
+          alwaysPrepared: true,
+          castFrequency: '1/Long Rest',
+        }),
+        expect.objectContaining({
+          spellName: 'Zone of Truth',
+          unlockLevel: 5,
+          alwaysPrepared: true,
+        }),
+        expect.objectContaining({
+          spellLevel: 0,
+          schools: ['illusion', 'enchantment'],
+          spellList: 'Trickery Domain',
+        }),
+      ]),
+    );
+    expect(detected.choices).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ kind: 'ability', count: 1, options: ['str', 'dex', 'con'] }),
+        expect.objectContaining({ kind: 'skill', count: 2, proficiencyLevel: 'proficiency' }),
+        expect.objectContaining({ kind: 'damage-type', count: 1 }),
+      ]),
+    );
+    expect(detected.resource).toEqual({ usesFormula: '2x-pb', recharge: 'short' });
+  });
+
+  it('parses a single raw trait without a heading via parseSingleTraitMarkdown', () => {
+    const rawTrait = `
+*Type: Heritage Trait/Combat*
+
+Your fey ward bolsters your defenses and grants darkvision out to 60 feet.
+
+***Arcane Ward.*** As a Bonus Action, you gain a +1 bonus to AC until the start of your next turn. You can use this trait a number of times equal to your Proficiency Bonus per Long Rest.
+`;
+    const block = parseSingleTraitMarkdown(rawTrait, 'Creature Cover');
+    expect(block.name).toBe('Creature Cover');
+    expect(block.category).toBe('combat');
+    expect(block.traitTypeLabel).toBe('Heritage Trait/Combat');
+    expect(block.senses).toEqual({ darkvision: 60 });
+    expect(block.subTraits).toHaveLength(1);
+    expect(block.subTraits?.[0]).toMatchObject({
+      name: 'Arcane Ward',
+      actionEconomy: 'bonus-action',
+    });
+    expect(block.resource).toEqual({ usesFormula: 'pb', recharge: 'long' });
+    expect(block.mechanicsSummary).toContain('Darkvision 60 ft.');
   });
 });

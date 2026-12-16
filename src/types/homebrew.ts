@@ -23,6 +23,57 @@ export interface LevelFeature {
 
 export type SpeciesTraitCategory = 'combat' | 'exploration' | 'roleplaying' | 'general';
 
+export type SpellcastingAbilityRule = 'int' | 'wis' | 'cha' | 'choice' | 'class-tied';
+
+export interface TraitSpellGrant {
+  /** Specific spell name (including homebrew), if fixed rather than a pool choice */
+  spellName?: string;
+  /** Number of spells or cantrips granted (default 1) */
+  count?: number;
+  /** 0 for cantrip, 1..9 for leveled spell */
+  spellLevel?: number;
+  /** Class or subclass spell list pool (e.g., 'Wizard', 'any', or subclass name) */
+  spellList?: string;
+  /** School restrictions (e.g., ['illusion', 'enchantment']) */
+  schools?: string[];
+  /** Character level at which this grant unlocks (e.g., 1, 3, 5) */
+  unlockLevel?: number;
+  /** Free cast frequency without expending a spell slot */
+  castFrequency?: '1/Long Rest' | '1/Short Rest' | 'at-will';
+  /** Spellcasting ability rule */
+  abilityRule?: SpellcastingAbilityRule;
+  /** True when the spell is always prepared */
+  alwaysPrepared?: boolean;
+}
+
+export type TraitChoiceKind = 'ability' | 'skill' | 'tool' | 'language' | 'damage-type' | 'spell';
+
+export interface TraitChoiceGrant {
+  kind: TraitChoiceKind;
+  count: number;
+  options?: string[];
+  proficiencyLevel?: 'proficiency' | 'expertise';
+}
+
+export interface TraitResourceGrant {
+  usesFormula: '1' | 'pb' | '2x-pb' | 'ability-mod';
+  recharge: 'short' | 'long';
+  ability?: AbilityKey;
+}
+
+export interface TraitSenses {
+  darkvision?: number;
+  blindsight?: number;
+  tremorsense?: number;
+}
+
+export interface TraitSpeeds {
+  fly?: number;
+  swim?: number;
+  climb?: number;
+  walkDelta?: number;
+}
+
 export interface SpeciesSubTrait {
   id: string;
   name: string;
@@ -41,6 +92,13 @@ export interface SpeciesTraitDetail {
   actionEconomy?: ActionEconomy;
   grantedSpells?: string[];
   traitTypeLabel?: string;
+  spellGrants?: TraitSpellGrant[];
+  choices?: TraitChoiceGrant[];
+  resource?: TraitResourceGrant;
+  creatureTypeOverride?: string;
+  senses?: TraitSenses;
+  speeds?: TraitSpeeds;
+  repeatable?: boolean;
 }
 
 /**

@@ -1,5 +1,38 @@
-import type { FeatCategory, SpeciesTraitCategory } from '@/types';
-import { stripMarkdownFormatting } from '@/utils/homebrewMarkdownMechanics';
+import type {
+  ActionEconomy,
+  FeatCategory,
+  Modifier,
+  SpeciesSubTrait,
+  SpeciesTraitCategory,
+  TraitChoiceGrant,
+  TraitResourceGrant,
+  TraitSenses,
+  TraitSpeeds,
+  TraitSpellGrant,
+} from '@/types';
+import { detectMechanicsFromProse, stripMarkdownFormatting } from '@/utils/homebrewMarkdownMechanics';
+import { parseModifierRules } from '@/utils/modifierParser';
+
+export interface ParsedTraitBlock {
+  id: string;
+  name: string;
+  category: SpeciesTraitCategory;
+  description: string;
+  suggestedShorthand: string[];
+  modifiers: Modifier[];
+  mechanicsSummary: string[];
+  subTraits?: SpeciesSubTrait[];
+  actionEconomy?: ActionEconomy;
+  grantedSpells?: string[];
+  traitTypeLabel?: string;
+  spellGrants?: TraitSpellGrant[];
+  choices?: TraitChoiceGrant[];
+  resource?: TraitResourceGrant;
+  creatureTypeOverride?: string;
+  senses?: TraitSenses;
+  speeds?: TraitSpeeds;
+  repeatable?: boolean;
+}
 
 export interface RawSubTrait {
   name: string;
@@ -83,4 +116,85 @@ export function mergeRawTrait(existing: RawTraitEntry, incoming: RawTraitEntry):
   if (incoming.traitTypeLabel && !existing.traitTypeLabel) {
     existing.traitTypeLabel = incoming.traitTypeLabel;
   }
+}
+
+export function buildParsedTraitBlock(
+  t: RawTraitEntry,
+  idx: number,
+): { block: ParsedTraitBlock; detectedDarkvision?: number } {
+  const id = slugifyId(t.name, idx);
+  const detected = detectMechanicsFromProse(t.rawDescription || t.description);
+  let detectedDarkvision = detected.detectedDarkvision;
+
+  const parsed = parseModifierRules(detected.suggestedShorthand.join('\n'), {
+    sourceId: id,
+    sourceLabel: t.name,
+  });
+  const traitShorthand = new Set(detected.suggestedShorthand);
+  const traitSummary = new Set(detected.mechanicsSummary);
+  const traitSpells = new Set([...t.grantedSpells, ...(detected.grantedSpells ?? [])]);
+  const spellGrants: TraitSpellGrant[] = [...(detected.spellGrants ?? [])];
+  const choices: TraitChoiceGrant[] = [...(detected.choices ?? [])];
+  let resource = detected.resource;
+  let creatureTypeOverride = detected.creatureTypeOverride;
+  let senses = detected.senses ? { ...detected.senses } : undefined;
+  let speeds = detected.speeds ? { ...detected.speeds } : undefined;
+  let repeatable = detected.repeatable;
+
+  const subTraits: SpeciesSubTrait[] = t.subTraits.map((sub, subIdx) => {
+    const subId = `${id}-sub-${subIdx}`;
+    const subRaw = sub.rawLines.join('\n').trim();
+    const subDesc = stripMarkdownFormatting(sub.rawLines.join(' ')).trim();
+    const subDetected = detectMechanicsFromProse(subRaw);
+    if (subDetected.detectedDarkvision && !detectedDarkvision) {
+      detectedDarkvision = subDetected.detectedDarkvision;
+    }
+    const subParsed = parseModifierRules(subDetected.suggestedShorthand.join('\n'), {
+      sourceId: subId,
+      sourceLabel: `${t.name}: ${sub.name}`,
+    });
+    subDetected.suggestedShorthand.forEach((s) => traitShorthand.add(s));
+    subDetected.mechanicsSummary.forEach((s) => traitSummary.add(s));
+    subDetected.grantedSpells?.forEach((sp) => traitSpells.add(sp));
+    if (subDetected.spellGrants?.length) spellGrants.push(...subDetected.spellGrants);
+    if (subDetected.choices?.length) choices.push(...subDetected.choices);
+    if (!resource && subDetected.resource) resource = subDetected.resource;
+    if (!creatureTypeOverride && subDetected.creatureTypeOverride) {
+      creatureTypeOverride = subDetected.creatureTypeOverride;
+    }
+    if (subDetected.senses) senses = { ...senses, ...subDetected.senses };
+    if (subDetected.speeds) speeds = { ...speeds, ...subDetected.speeds };
+    if (subDetected.repeatable) repeatable = true;
+
+    return {
+      id: subId,
+      name: sub.name,
+      description: subDesc,
+      modifiers: subParsed.modifiers,
+      ...(subDetected.actionEconomy ? { actionEconomy: subDetected.actionEconomy } : {}),
+    };
+  });
+
+  const block: ParsedTraitBlock = {
+    id,
+    name: t.name,
+    category: t.category,
+    description: t.description,
+    suggestedShorthand: [...traitShorthand],
+    modifiers: parsed.modifiers,
+    mechanicsSummary: [...traitSummary],
+    ...(subTraits.length > 0 ? { subTraits } : {}),
+    ...(detected.actionEconomy ? { actionEconomy: detected.actionEconomy } : {}),
+    ...(traitSpells.size > 0 ? { grantedSpells: [...traitSpells] } : {}),
+    ...(t.traitTypeLabel ? { traitTypeLabel: t.traitTypeLabel } : {}),
+    ...(spellGrants.length > 0 ? { spellGrants } : {}),
+    ...(choices.length > 0 ? { choices } : {}),
+    ...(resource ? { resource } : {}),
+    ...(creatureTypeOverride ? { creatureTypeOverride } : {}),
+    ...(senses ? { senses } : {}),
+    ...(speeds ? { speeds } : {}),
+    ...(repeatable ? { repeatable } : {}),
+  };
+
+  return { block, detectedDarkvision };
 }

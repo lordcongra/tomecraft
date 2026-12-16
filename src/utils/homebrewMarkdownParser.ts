@@ -1,8 +1,6 @@
 import type {
-  ActionEconomy,
   FeatCategory,
   Modifier,
-  SpeciesSubTrait,
   SpeciesTraitCategory,
 } from '@/types';
 import {
@@ -12,32 +10,19 @@ import {
   type DetectedMechanics,
 } from '@/utils/homebrewMarkdownMechanics';
 import {
+  buildParsedTraitBlock,
   detectTraitGroupCategory,
   inferCategoryFromTypeLabel,
   inferFeatCategory,
   mergeRawTrait,
   normalizeSize,
-  slugifyId,
+  type ParsedTraitBlock,
   type RawSubTrait,
   type RawTraitEntry,
 } from '@/utils/homebrewMarkdownParserUtils';
 import { parseModifierRules } from '@/utils/modifierParser';
 
-export { detectMechanicsFromProse, type DetectedMechanics };
-
-export interface ParsedTraitBlock {
-  id: string;
-  name: string;
-  category: SpeciesTraitCategory;
-  description: string;
-  suggestedShorthand: string[];
-  modifiers: Modifier[];
-  mechanicsSummary: string[];
-  subTraits?: SpeciesSubTrait[];
-  actionEconomy?: ActionEconomy;
-  grantedSpells?: string[];
-  traitTypeLabel?: string;
-}
+export { detectMechanicsFromProse, type DetectedMechanics, type ParsedTraitBlock };
 
 export interface ParsedHomebrewMarkdown {
   detectedKind: 'species' | 'feat';
@@ -271,59 +256,13 @@ export function parseHomebrewMarkdown(markdown: string): ParsedHomebrewMarkdown 
   const allSummarySet = new Set<string>();
 
   const traits: ParsedTraitBlock[] = rawTraits.map((t, idx) => {
-    const id = slugifyId(t.name, idx);
-    const detected = detectMechanicsFromProse(t.rawDescription || t.description);
-    if (detected.detectedDarkvision && !darkvision) {
-      darkvision = detected.detectedDarkvision;
+    const { block, detectedDarkvision } = buildParsedTraitBlock(t, idx);
+    if (detectedDarkvision && !darkvision) {
+      darkvision = detectedDarkvision;
     }
-    const parsed = parseModifierRules(detected.suggestedShorthand.join('\n'), {
-      sourceId: id,
-      sourceLabel: t.name,
-    });
-    const traitShorthand = new Set(detected.suggestedShorthand);
-    const traitSummary = new Set(detected.mechanicsSummary);
-    const traitSpells = new Set([...t.grantedSpells, ...(detected.grantedSpells ?? [])]);
-
-    const subTraits: SpeciesSubTrait[] = t.subTraits.map((sub, subIdx) => {
-      const subId = `${id}-sub-${subIdx}`;
-      const subRaw = sub.rawLines.join('\n').trim();
-      const subDesc = stripMarkdownFormatting(sub.rawLines.join(' ')).trim();
-      const subDetected = detectMechanicsFromProse(subRaw);
-      if (subDetected.detectedDarkvision && !darkvision) {
-        darkvision = subDetected.detectedDarkvision;
-      }
-      const subParsed = parseModifierRules(subDetected.suggestedShorthand.join('\n'), {
-        sourceId: subId,
-        sourceLabel: `${t.name}: ${sub.name}`,
-      });
-      subDetected.suggestedShorthand.forEach((s) => traitShorthand.add(s));
-      subDetected.mechanicsSummary.forEach((s) => traitSummary.add(s));
-      subDetected.grantedSpells?.forEach((sp) => traitSpells.add(sp));
-      return {
-        id: subId,
-        name: sub.name,
-        description: subDesc,
-        modifiers: subParsed.modifiers,
-        ...(subDetected.actionEconomy ? { actionEconomy: subDetected.actionEconomy } : {}),
-      };
-    });
-
-    traitShorthand.forEach((s) => allShorthandSet.add(s));
-    traitSummary.forEach((s) => allSummarySet.add(s));
-
-    return {
-      id,
-      name: t.name,
-      category: t.category,
-      description: t.description,
-      suggestedShorthand: [...traitShorthand],
-      modifiers: parsed.modifiers,
-      mechanicsSummary: [...traitSummary],
-      ...(subTraits.length > 0 ? { subTraits } : {}),
-      ...(detected.actionEconomy ? { actionEconomy: detected.actionEconomy } : {}),
-      ...(traitSpells.size > 0 ? { grantedSpells: [...traitSpells] } : {}),
-      ...(t.traitTypeLabel ? { traitTypeLabel: t.traitTypeLabel } : {}),
-    };
+    block.suggestedShorthand.forEach((s) => allShorthandSet.add(s));
+    block.mechanicsSummary.forEach((s) => allSummarySet.add(s));
+    return block;
   });
 
   const introText = introLines.join('\n').trim();
@@ -367,4 +306,69 @@ export function parseHomebrewMarkdown(markdown: string): ParsedHomebrewMarkdown 
     modifiers: parsedCombined.modifiers,
     mechanicsSummary: [...allSummarySet],
   };
+}
+
+/**
+ * Parse raw Markdown for a single trait (with or without a `## Trait Name` heading)
+ * into a fully populated `ParsedTraitBlock`.
+ */
+export function parseSingleTraitMarkdown(
+  markdown: string,
+  fallbackName = 'Untitled Trait',
+): ParsedTraitBlock {
+  const lines = markdown.replace(/\r\n/g, '\n').split('\n');
+  let name = '';
+  let category: SpeciesTraitCategory = 'general';
+  let traitTypeLabel: string | undefined;
+  const descLines: string[] = [];
+  const rawLines: string[] = [];
+  const subTraits: RawSubTrait[] = [];
+
+  for (const rawLine of lines) {
+    const trimmed = rawLine.replace(/^\s*(?:>\s*)+/, '').trim();
+    if (!trimmed) continue;
+
+    const headingMatch = /^#{1,6}\s+(.+)$/.exec(trimmed);
+    if (headingMatch && !name && descLines.length === 0 && subTraits.length === 0) {
+      name = stripMarkdownFormatting(headingMatch[1]);
+      continue;
+    }
+
+    const cleanLine = stripMarkdownFormatting(trimmed.replace(/^[-*+]\s+/, ''));
+    const typeMatch = /^Type\s*:\s*(.+)$/i.exec(cleanLine);
+    if (typeMatch && !traitTypeLabel && subTraits.length === 0) {
+      traitTypeLabel = typeMatch[1].trim();
+      const inferred = inferCategoryFromTypeLabel(traitTypeLabel);
+      if (inferred) category = inferred;
+      continue;
+    }
+
+    const inlineSubMatch =
+      /^(?:[-*+]\s+)?\*{2,3}([^*]+?)[.:]?\*{2,3}[.:]?\s+(.+)$/.exec(trimmed);
+    if (inlineSubMatch) {
+      const subName = stripMarkdownFormatting(inlineSubMatch[1]).replace(/[.:]+$/, '');
+      subTraits.push({ name: subName, rawLines: [inlineSubMatch[2].trim()] });
+      continue;
+    }
+
+    if (subTraits.length > 0) {
+      subTraits[subTraits.length - 1].rawLines.push(trimmed);
+    } else {
+      descLines.push(stripMarkdownFormatting(trimmed));
+      rawLines.push(trimmed);
+    }
+  }
+
+  const rawDescription = rawLines.join('\n').trim();
+  const rawEntry: RawTraitEntry = {
+    name: name || fallbackName,
+    category,
+    description: descLines.join(' ').trim(),
+    rawDescription,
+    subTraits,
+    grantedSpells: extractGrantedSpellsFromProse(rawDescription),
+    traitTypeLabel,
+  };
+
+  return buildParsedTraitBlock(rawEntry, 0).block;
 }
