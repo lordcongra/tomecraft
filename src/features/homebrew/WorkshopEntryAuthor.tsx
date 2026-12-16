@@ -20,7 +20,6 @@ import type {
   HomebrewPack,
   LevelFeature,
   Modifier,
-  SpeciesTraitDetail,
 } from '@/types';
 import { buildHomebrewEntry } from '@/features/homebrew/workshopEntryBuilderUtils';
 import {
@@ -38,8 +37,8 @@ import {
   WORKSHOP_CATEGORIES as CATEGORIES,
   buildSpeciesDraftFromMarkdown,
   collectSavedTraits,
-  inferCategoryFromLabel,
   mergeTraitDetails,
+  toTraitDetail,
   toTraitDraft,
 } from '@/features/homebrew/workshopImportUtils';
 import { useHomebrewStore } from '@/store/useHomebrewStore';
@@ -141,13 +140,13 @@ export function WorkshopEntryAuthor({
       (parsed.traitCategoryLabel?.toLowerCase().includes('trait') ?? false);
 
     if (isAppendingTraitToSpecies) {
-      const incomingTrait: SpeciesTraitDetail = {
+      const traitBlock = parseSingleTraitMarkdown(
+        rawMarkdown,
+        parsed.name || 'Untitled Trait',
+      );
+      const incomingTrait = {
+        ...toTraitDetail(traitBlock),
         id: `trait-${Date.now().toString(36)}-${speciesDraft.traitDetails.length}`,
-        name: parsed.name,
-        category: inferCategoryFromLabel(parsed.traitCategoryLabel),
-        description: parsed.description,
-        modifiers: parsed.modifiers,
-        ...(parsed.traitCategoryLabel ? { traitTypeLabel: parsed.traitCategoryLabel } : {}),
       };
       const merged = mergeTraitDetails(speciesDraft.traitDetails, [incomingTrait]);
       setSpeciesDraft({
@@ -155,8 +154,8 @@ export function WorkshopEntryAuthor({
         traitsText: merged.map((t) => t.name).join(', '),
         traitDetails: merged,
       });
-      if (parsed.suggestedShorthand.length > 0) {
-        setModifierShorthand(parsed.suggestedShorthand.join('\n'));
+      if (traitBlock.suggestedShorthand.length > 0) {
+        setModifierShorthand(traitBlock.suggestedShorthand.join('\n'));
       }
       return;
     }
@@ -177,8 +176,20 @@ export function WorkshopEntryAuthor({
       setSpeciesDraft(
         buildSpeciesDraftFromMarkdown(parsed, speciesDraft, isMergingSameSpecies, savedTraits),
       );
-    } else if (parsed.featCategory) {
-      setFeatCategory(parsed.featCategory);
+    } else {
+      if (parsed.featCategory) {
+        setFeatCategory(parsed.featCategory);
+      }
+      if (parsed.detectedKind === 'feat') {
+        const traitBlock = parseSingleTraitMarkdown(
+          rawMarkdown,
+          parsed.name || 'Untitled Feat',
+        );
+        setFeatGrants({
+          spellGrants: traitBlock.spellGrants ?? [],
+          choices: traitBlock.choices ?? [],
+        });
+      }
     }
 
     if (parsed.suggestedShorthand.length > 0) {

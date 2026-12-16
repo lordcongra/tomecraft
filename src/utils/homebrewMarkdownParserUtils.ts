@@ -139,6 +139,10 @@ export function buildParsedTraitBlock(
   const traitSpells = new Set([...t.grantedSpells, ...(detected.grantedSpells ?? [])]);
   const spellGrants: TraitSpellGrant[] = [...(detected.spellGrants ?? [])];
   const choices: TraitChoiceGrant[] = [...(detected.choices ?? [])];
+  const parentAbilityRule = detected.spellGrants?.find((g) => g.abilityRule)?.abilityRule;
+  const parentAbilitySpellListMap = detected.spellGrants?.find(
+    (g) => g.abilitySpellListMap,
+  )?.abilitySpellListMap;
   let resource = detected.resource;
   let creatureTypeOverride = detected.creatureTypeOverride;
   let senses = detected.senses ? { ...detected.senses } : undefined;
@@ -179,6 +183,17 @@ export function buildParsedTraitBlock(
       if (subDetected.repeatable) repeatable = true;
     }
 
+    const inheritedSubSpellGrants =
+      isRepeatGated && subDetected.spellGrants?.length
+        ? subDetected.spellGrants.map((grant) => ({
+            ...grant,
+            ...(!grant.abilityRule && parentAbilityRule ? { abilityRule: parentAbilityRule } : {}),
+            ...(!grant.abilitySpellListMap && parentAbilitySpellListMap
+              ? { abilitySpellListMap: parentAbilitySpellListMap }
+              : {}),
+          }))
+        : subDetected.spellGrants;
+
     return {
       id: subId,
       name: sub.name,
@@ -189,7 +204,7 @@ export function buildParsedTraitBlock(
         ? {
             unlockAtRank,
             ...(subDetected.grantedSpells?.length ? { grantedSpells: subDetected.grantedSpells } : {}),
-            ...(subDetected.spellGrants?.length ? { spellGrants: subDetected.spellGrants } : {}),
+            ...(inheritedSubSpellGrants?.length ? { spellGrants: inheritedSubSpellGrants } : {}),
             ...(subDetected.choices?.length ? { choices: subDetected.choices } : {}),
             ...(subDetected.resource ? { resource: subDetected.resource } : {}),
             ...(subDetected.senses ? { senses: subDetected.senses } : {}),

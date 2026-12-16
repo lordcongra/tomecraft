@@ -77,4 +77,43 @@ You have a natural affinity for magic.
     expect(parsed.mechanicsSummary).toContain('Grants 1 Level 1 Spell');
     expect(parsed.mechanicsSummary).toContain('Innate Spellcasting (1/Long Rest)');
   });
+
+  it('propagates parent abilityRule and abilitySpellListMap to repeat-gated Magical Savant sub-trait', () => {
+    const md = `
+## Magical Savvy
+You learn one cantrip of your choice from any class's spell list. Your spellcasting ability for it is Intelligence for Wizard spells, Wisdom for Cleric and Druid spells, and Charisma for Bard, Sorcerer, and Warlock spells.
+
+***Magical Savant.*** If you take this trait twice, you learn one level 1 spell of your choice. If you select a level 1 spell, you always have it prepared, and you can cast it once per Long Rest without expending a spell slot.
+
+*Type: Heritage Trait/Roleplaying*
+`;
+    const parsed = parseSingleTraitMarkdown(md);
+    const expectedMap = {
+      int: ['Wizard'],
+      wis: ['Cleric', 'Druid'],
+      cha: ['Bard', 'Sorcerer', 'Warlock'],
+    };
+
+    expect(parsed.repeatable).toBe(true);
+    expect(parsed.spellGrants).toHaveLength(1);
+    expect(parsed.spellGrants![0]).toMatchObject({
+      spellLevel: 0,
+      spellList: 'any',
+      abilityRule: 'choice',
+      abilitySpellListMap: expectedMap,
+    });
+
+    expect(parsed.subTraits).toHaveLength(1);
+    const savant = parsed.subTraits![0];
+    expect(savant.name).toBe('Magical Savant');
+    expect(savant.unlockAtRank).toBe(2);
+    expect(savant.spellGrants).toHaveLength(1);
+    expect(savant.spellGrants![0]).toMatchObject({
+      spellLevel: 1,
+      castFrequency: '1/Long Rest',
+      alwaysPrepared: true,
+      abilityRule: 'choice',
+      abilitySpellListMap: expectedMap,
+    });
+  });
 });
