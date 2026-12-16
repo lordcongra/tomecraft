@@ -42,11 +42,17 @@ import {
 } from '@/features/homebrew/workshopEntryLoaderUtils';
 import {
   WORKSHOP_CATEGORIES as CATEGORIES,
+  buildSpeciesDraftFromMarkdown,
+  collectSavedTraits,
   inferCategoryFromLabel,
   mergeTraitDetails,
-  toTraitDetail,
+  toTraitDraft,
 } from '@/features/homebrew/workshopImportUtils';
-import type { ParsedHomebrewMarkdown } from '@/utils/homebrewMarkdownParser';
+import { useHomebrewStore } from '@/store/useHomebrewStore';
+import {
+  parseSingleTraitMarkdown,
+  type ParsedHomebrewMarkdown,
+} from '@/utils/homebrewMarkdownParser';
 
 export interface WorkshopEntryAuthorProps {
   activePack: HomebrewPack | null;
@@ -85,12 +91,10 @@ export function WorkshopEntryAuthor({
   const [subclassFeatures, setSubclassFeatures] = useState<LevelFeature[]>([]);
   const [traitDraft, setTraitDraft] = useState<TraitDraft>(DEFAULT_TRAIT_DRAFT);
 
+  const allPacks = useHomebrewStore((s) => s.packs);
   const savedTraits = useMemo(
-    () =>
-      (activePack?.entries ?? [])
-        .filter((e): e is Extract<HomebrewEntry, { kind: 'trait' }> => e.kind === 'trait')
-        .map((e) => e.trait),
-    [activePack],
+    () => collectSavedTraits(activePack, allPacks),
+    [activePack, allPacks],
   );
 
   useEffect(() => {
@@ -136,8 +140,23 @@ export function WorkshopEntryAuthor({
       subclassFeatures,
     });
 
-  const handleImportMarkdown = (parsed: ParsedHomebrewMarkdown) => {
+  const handleImportMarkdown = (parsed: ParsedHomebrewMarkdown, rawMarkdown: string) => {
     setStatusMsg(null);
+
+    if (kind === 'trait') {
+      const traitBlock = parseSingleTraitMarkdown(
+        rawMarkdown,
+        parsed.name || 'Untitled Trait',
+      );
+      setName(traitBlock.name);
+      setDescription(traitBlock.description);
+      setTraitDraft(toTraitDraft(traitBlock));
+      if (traitBlock.suggestedShorthand.length > 0) {
+        onImportShorthand?.(traitBlock.suggestedShorthand.join('\n'), traitBlock.name);
+      }
+      setStatusMsg(`Imported trait "${traitBlock.name}" into Trait editor.`);
+      return;
+    }
 
     const isAppendingTraitToSpecies =
       kind === 'species' &&
@@ -179,18 +198,9 @@ export function WorkshopEntryAuthor({
     }
 
     if (parsed.detectedKind === 'species') {
-      const mapped = parsed.traits.map(toTraitDetail);
-      const nextDetails = isMergingSameSpecies
-        ? mergeTraitDetails(speciesDraft.traitDetails, mapped)
-        : mapped;
-      setSpeciesDraft({
-        creatureType: parsed.creatureType ?? speciesDraft.creatureType ?? 'Humanoid',
-        speed: parsed.speed ?? (isMergingSameSpecies ? speciesDraft.speed : 30),
-        size: parsed.size ?? (isMergingSameSpecies ? speciesDraft.size : 'Medium'),
-        darkvision: parsed.darkvision ?? (isMergingSameSpecies ? speciesDraft.darkvision : 0),
-        traitsText: nextDetails.map((t) => t.name).join(', '),
-        traitDetails: nextDetails,
-      });
+      setSpeciesDraft(
+        buildSpeciesDraftFromMarkdown(parsed, speciesDraft, isMergingSameSpecies, savedTraits),
+      );
     } else if (parsed.featCategory) {
       setFeatCategory(parsed.featCategory);
     }
@@ -267,7 +277,7 @@ export function WorkshopEntryAuthor({
           </div>
         )}
 
-        <MarkdownImportPanel onImportParsed={handleImportMarkdown} />
+        <MarkdownImportPanel activeKind={kind} onImportParsed={handleImportMarkdown} />
 
         <label className="tc-homebrew__stack" style={{ gap: 4 }}>
           <span className="tc-homebrew__label">Entry Name</span>

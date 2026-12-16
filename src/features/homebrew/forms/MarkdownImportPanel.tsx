@@ -1,16 +1,18 @@
 import { useState } from 'react';
 import { FileText, Sparkles } from 'lucide-react';
 import { Badge, Button } from '@/components/ui';
+import type { HomebrewEntryKind } from '@/types';
 import {
   parseHomebrewMarkdown,
   type ParsedHomebrewMarkdown,
 } from '@/utils/homebrewMarkdownParser';
 
 export interface MarkdownImportPanelProps {
-  onImportParsed: (parsed: ParsedHomebrewMarkdown) => void;
+  activeKind?: HomebrewEntryKind;
+  onImportParsed: (parsed: ParsedHomebrewMarkdown, rawMarkdown: string) => void;
 }
 
-export function MarkdownImportPanel({ onImportParsed }: MarkdownImportPanelProps) {
+export function MarkdownImportPanel({ activeKind, onImportParsed }: MarkdownImportPanelProps) {
   const [open, setOpen] = useState(false);
   const [rawMarkdown, setRawMarkdown] = useState('');
   const [lastPreview, setLastPreview] = useState<ParsedHomebrewMarkdown | null>(null);
@@ -19,7 +21,7 @@ export function MarkdownImportPanel({ onImportParsed }: MarkdownImportPanelProps
     if (!rawMarkdown.trim()) return;
     const parsed = parseHomebrewMarkdown(rawMarkdown);
     setLastPreview(parsed);
-    onImportParsed(parsed);
+    onImportParsed(parsed, rawMarkdown);
   };
 
   return (
@@ -31,7 +33,8 @@ export function MarkdownImportPanel({ onImportParsed }: MarkdownImportPanelProps
         </Button>
         {lastPreview && (
           <Badge tone="success">
-            Imported {lastPreview.detectedKind}: {lastPreview.name}
+            Imported {activeKind === 'trait' ? 'trait' : lastPreview.detectedKind}:{' '}
+            {lastPreview.name}
           </Badge>
         )}
       </div>

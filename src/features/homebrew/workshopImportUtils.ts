@@ -1,6 +1,8 @@
 import type { BadgeTone } from '@/components/ui';
-import type { HomebrewEntryKind, SpeciesTraitCategory, SpeciesTraitDetail } from '@/types';
-import type { ParsedTraitBlock } from '@/utils/homebrewMarkdownParser';
+import type { SpeciesDraft } from '@/features/homebrew/forms/CharacterOptionAuthorFields';
+import type { TraitDraft } from '@/features/homebrew/forms/TraitAuthorFields';
+import type { HomebrewEntry, HomebrewEntryKind, HomebrewPack, SpeciesTraitCategory, SpeciesTraitDetail } from '@/types';
+import type { ParsedHomebrewMarkdown, ParsedTraitBlock } from '@/utils/homebrewMarkdownParser';
 
 export const WORKSHOP_CATEGORIES: ReadonlyArray<{ kind: HomebrewEntryKind; label: string }> = [
   { kind: 'spell', label: 'Spell' },
@@ -12,6 +14,23 @@ export const WORKSHOP_CATEGORIES: ReadonlyArray<{ kind: HomebrewEntryKind; label
   { kind: 'class', label: 'Class' },
   { kind: 'subclass', label: 'Subclass' },
 ];
+
+export function toTraitDraft(t: ParsedTraitBlock): TraitDraft {
+  return {
+    category: t.category,
+    actionEconomy: t.actionEconomy,
+    traitTypeLabel: t.traitTypeLabel ?? '',
+    repeatable: Boolean(t.repeatable),
+    spellGrants: t.spellGrants ?? [],
+    choices: t.choices ?? [],
+    resource: t.resource,
+    senses: t.senses,
+    speeds: t.speeds,
+    creatureTypeOverride: t.creatureTypeOverride,
+    subTraits: t.subTraits ?? [],
+    grantedSpells: t.grantedSpells,
+  };
+}
 
 export function toTraitDetail(t: ParsedTraitBlock): SpeciesTraitDetail {
   return {
@@ -286,4 +305,79 @@ export function buildGuidedTraits(
   }
 
   return list;
+}
+
+export function collectSavedTraits(
+  activePack: HomebrewPack | null,
+  allPacks: HomebrewPack[],
+): SpeciesTraitDetail[] {
+  const orderedPacks: HomebrewPack[] = [];
+  if (activePack) orderedPacks.push(activePack);
+  for (const pack of allPacks) {
+    if (pack.id !== activePack?.id) orderedPacks.push(pack);
+  }
+
+  const seenIds = new Set<string>();
+  const seenNames = new Set<string>();
+  const result: SpeciesTraitDetail[] = [];
+
+  for (const pack of orderedPacks) {
+    for (const entry of pack.entries) {
+      if (entry.kind !== 'trait') continue;
+      const trait = (entry as Extract<HomebrewEntry, { kind: 'trait' }>).trait;
+      const nameKey = trait.name.trim().toLowerCase();
+      if (seenIds.has(trait.id) || (nameKey && seenNames.has(nameKey))) continue;
+      seenIds.add(trait.id);
+      if (nameKey) seenNames.add(nameKey);
+      result.push(trait);
+    }
+  }
+
+  return result;
+}
+
+export function hydrateTraitDetailsFromSaved(
+  traitDetails: SpeciesTraitDetail[],
+  savedTraits: SpeciesTraitDetail[],
+): SpeciesTraitDetail[] {
+  if (savedTraits.length === 0 || traitDetails.length === 0) return traitDetails;
+  const savedByName = new Map<string, SpeciesTraitDetail>();
+  for (const saved of savedTraits) {
+    const key = saved.name.trim().toLowerCase();
+    if (key && !savedByName.has(key)) {
+      savedByName.set(key, saved);
+    }
+  }
+
+  return traitDetails.map((detail) => {
+    if (isTraitEnriched(detail)) return detail;
+    const match = savedByName.get(detail.name.trim().toLowerCase());
+    if (!match) return detail;
+    return {
+      ...match,
+      id: detail.id,
+      category: detail.category !== 'general' ? detail.category : match.category,
+    };
+  });
+}
+
+export function buildSpeciesDraftFromMarkdown(
+  parsed: ParsedHomebrewMarkdown,
+  prev: SpeciesDraft,
+  isMerging: boolean,
+  savedTraits: SpeciesTraitDetail[],
+): SpeciesDraft {
+  const mapped = parsed.traits.map(toTraitDetail);
+  const mergedDetails = isMerging
+    ? mergeTraitDetails(prev.traitDetails, mapped)
+    : mapped;
+  const nextDetails = hydrateTraitDetailsFromSaved(mergedDetails, savedTraits);
+  return {
+    creatureType: parsed.creatureType ?? prev.creatureType ?? 'Humanoid',
+    speed: parsed.speed ?? (isMerging ? prev.speed : 30),
+    size: parsed.size ?? (isMerging ? prev.size : 'Medium'),
+    darkvision: parsed.darkvision ?? (isMerging ? prev.darkvision : 0),
+    traitsText: nextDetails.map((t) => t.name).join(', '),
+    traitDetails: nextDetails,
+  };
 }

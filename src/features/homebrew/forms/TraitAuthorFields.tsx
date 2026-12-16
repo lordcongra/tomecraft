@@ -1,4 +1,5 @@
 import { GrantChoiceEditor } from '@/features/homebrew/forms/GrantChoiceEditor';
+import { SubTraitListEditor } from '@/features/homebrew/forms/SubTraitListEditor';
 import { TraitImpactPreview } from '@/features/homebrew/forms/TraitImpactPreview';
 import type {
   ActionEconomy,
@@ -120,6 +121,17 @@ export function TraitAuthorFields({
         onChange={({ spellGrants, choices }) => onChange({ ...draft, spellGrants, choices })}
         title="Trait Grants & Player Choices"
       />
+
+      <div className="tc-homebrew__stack" style={{ gap: 6 }}>
+        <span className="tc-homebrew__label">
+          Sub-Traits ({draft.subTraits.length})
+        </span>
+        <SubTraitListEditor
+          parentId="trait-draft"
+          subTraits={draft.subTraits}
+          onChange={(subTraits) => onChange({ ...draft, subTraits })}
+        />
+      </div>
 
       <TraitImpactPreview
         trait={{

@@ -1,9 +1,13 @@
 import { useMemo, useState } from 'react';
-import { Check, Sparkles } from 'lucide-react';
+import { Check, RefreshCw, Sparkles } from 'lucide-react';
 import { Button, NumberSpinner } from '@/components/ui';
 import { SpeciesTraitEditor } from '@/features/homebrew/forms/SpeciesTraitEditor';
 import { TraitMarkdownModal } from '@/features/homebrew/forms/TraitMarkdownModal';
-import { buildGuidedTraits, isTraitEnriched } from '@/features/homebrew/workshopImportUtils';
+import {
+  buildGuidedTraits,
+  hydrateTraitDetailsFromSaved,
+  isTraitEnriched,
+} from '@/features/homebrew/workshopImportUtils';
 import type { SpeciesTraitDetail } from '@/types';
 
 export interface SpeciesDraft {
@@ -77,6 +81,21 @@ export function SpeciesAuthorFields({
     }
   };
 
+  const handleSyncSavedTraits = () => {
+    if (savedTraits.length === 0) return;
+    const hydratedExisting = hydrateTraitDetailsFromSaved(draft.traitDetails, savedTraits);
+    const existingKeys = new Set(hydratedExisting.map((t) => t.name.trim().toLowerCase()));
+    const hydratedFromText = guidedTraits
+      .filter((t) => !existingKeys.has(t.name.trim().toLowerCase()))
+      .map((t) => hydrateTraitDetailsFromSaved([t], savedTraits)[0])
+      .filter(isTraitEnriched);
+    if (hydratedFromText.length === 0 && hydratedExisting === draft.traitDetails) return;
+    onChange({
+      ...draft,
+      traitDetails: [...hydratedExisting, ...hydratedFromText],
+    });
+  };
+
   return (
     <div className="tc-homebrew__stack">
       <div className="tc-homebrew__field-grid">
@@ -140,10 +159,18 @@ export function SpeciesAuthorFields({
       </label>
       {guidedTraits.length > 0 && (
         <div className="tc-homebrew__stack" style={{ gap: 4 }}>
-          <span className="tc-homebrew__label">
-            Guided Trait Enrichment ({guidedTraits.filter(isTraitEnriched).length}/
-            {guidedTraits.length})
-          </span>
+          <div className="tc-homebrew__actions" style={{ justifyContent: 'space-between' }}>
+            <span className="tc-homebrew__label">
+              Guided Trait Enrichment ({guidedTraits.filter(isTraitEnriched).length}/
+              {guidedTraits.length})
+            </span>
+            {savedTraits.length > 0 && (
+              <Button size="sm" variant="ghost" onClick={handleSyncSavedTraits}>
+                <RefreshCw size={13} aria-hidden="true" />
+                <span>Sync Saved Traits</span>
+              </Button>
+            )}
+          </div>
           <div className="tc-homebrew__pills">
             {guidedTraits.map((trait) => {
               const enriched = isTraitEnriched(trait);
