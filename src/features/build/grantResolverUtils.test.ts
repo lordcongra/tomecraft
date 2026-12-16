@@ -228,4 +228,40 @@ describe('grantResolverUtils', () => {
     expect(sources[0].kind).toBe('species-trait');
     expect(sources[0].label).toBe('Star Elf: Starlight Magic');
   });
+
+  it('collects SRD species trait choices (Human Skillful, Elf Keen Senses + Elven Lineage) and General half-feat ability choices', () => {
+    const human = { ...createBlankCharacter(), species: 'Human' };
+    const humanSources = collectCharacterGrantSources(human, featCatalog, speciesCatalog);
+    expect(humanSources.map((s) => s.sourceKey)).toContain('species:human:skillful');
+
+    const elf = { ...createBlankCharacter(), species: 'Elf' };
+    const elfSources = collectCharacterGrantSources(elf, featCatalog, speciesCatalog);
+    expect(elfSources.map((s) => s.sourceKey)).toEqual(
+      expect.arrayContaining(['species:elf:elven-lineage', 'species:elf:keen-senses']),
+    );
+
+    const withHalfFeat = {
+      ...createBlankCharacter(),
+      feats: [
+        {
+          id: 'feat-war-caster',
+          name: 'War Caster',
+          category: 'general' as const,
+          sourceLabel: 'PHB 2024',
+          modifiers: [],
+        },
+        {
+          id: 'feat-boon-fate',
+          name: 'Boon of Fate',
+          category: 'epic-boon' as const,
+          sourceLabel: 'PHB 2024',
+          modifiers: [],
+        },
+      ],
+    };
+    const featSources = collectCharacterGrantSources(withHalfFeat, featCatalog, speciesCatalog);
+    expect(featSources).toHaveLength(2);
+    expect(featSources[0].choices[0].options).toEqual(['int', 'wis', 'cha']);
+    expect(featSources[1].choices[0].options).toEqual(['str', 'dex', 'con', 'int', 'wis', 'cha']);
+  });
 });

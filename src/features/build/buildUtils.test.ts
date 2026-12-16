@@ -293,4 +293,42 @@ describe('buildUtils', () => {
     expect(afterRemove.resources.some((r) => r.id === 'tactics-dice')).toBe(true);
     expect(afterRemove.resources.some((r) => r.id === 'second-wind')).toBe(false);
   });
+
+  it('applies SRD species traitDetails modifiers and innate spells (Dwarf, Aasimar, Tiefling) and feat modifiers (Alert, Tough)', () => {
+    const speciesCatalog = resolveSpeciesCatalog([]);
+    const featCatalog = resolveFeatCatalog([]);
+
+    const dwarf = speciesCatalog.find((s) => s.id === 'dwarf')!;
+    const aasimar = speciesCatalog.find((s) => s.id === 'aasimar')!;
+    const tiefling = speciesCatalog.find((s) => s.id === 'tiefling')!;
+
+    const base = createBlankCharacter();
+    const withDwarf = applySpeciesToCharacter(base, dwarf);
+    expect(resolveCharacterStats(withDwarf).maxHp).toBe(11);
+
+    const withAasimar = applySpeciesToCharacter(base, aasimar);
+    expect(withAasimar.spells.some((s) => s.name === 'Light')).toBe(true);
+
+    const withTiefling = applySpeciesToCharacter(base, tiefling);
+    expect(withTiefling.spells.some((s) => s.name === 'Thaumaturgy')).toBe(true);
+
+    const alertFeat = createFeatEntry({
+      catalogFeat: featCatalog.find((f) => f.id === 'alert'),
+      customName: '',
+      category: 'origin',
+      sourceLabel: '',
+      shorthand: '',
+    })!;
+    const toughFeat = createFeatEntry({
+      catalogFeat: featCatalog.find((f) => f.id === 'tough'),
+      customName: '',
+      category: 'origin',
+      sourceLabel: '',
+      shorthand: '',
+    })!;
+    const withFeats = { ...base, feats: [alertFeat, toughFeat] };
+    const stats = resolveCharacterStats(withFeats);
+    expect(stats.initiative).toBe(2);
+    expect(stats.maxHp).toBe(12);
+  });
 });
