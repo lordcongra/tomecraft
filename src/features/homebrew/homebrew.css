@@ -139,3 +139,48 @@
   background-color: var(--row-odd);
   font-weight: 600;
 }
+
+.tc-homebrew__pack-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 14px;
+  padding: 10px 14px;
+  border-radius: var(--radius-sm);
+  background-color: var(--panel-bg);
+  border: 1px solid var(--border-subtle);
+}
+
+.tc-homebrew__trait-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-subtle);
+  background-color: var(--row-odd);
+  color: var(--text-main);
+  font-size: 0.8125rem;
+}
+
+.tc-homebrew__trait-chip[data-active='true'] {
+  border-color: var(--primary);
+}
+
+.tc-homebrew__chip-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.tc-homebrew__chip-btn:hover {
+  color: var(--text-main);
+  background-color: var(--row-even);
+}

@@ -32,8 +32,8 @@ export const DEFAULT_SPECIES_DRAFT: SpeciesDraft = {
   creatureType: 'Humanoid',
   speed: 30,
   size: 'Medium',
-  darkvision: 60,
-  traitsText: 'Darkvision, Keen Senses',
+  darkvision: 0,
+  traitsText: '',
   traitDetails: [],
 };
 

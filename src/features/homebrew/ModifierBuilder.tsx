@@ -18,6 +18,10 @@ export interface ModifierBuilderProps {
   onAddToPack?: (name: string, description: string, modifiers: Modifier[]) => void;
   onModifiersChange?: (modifiers: Modifier[]) => void;
   importedShorthand?: { text: string; name?: string; nonce: number } | null;
+  shorthand?: string;
+  onShorthandChange?: (text: string) => void;
+  ruleNameOverride?: string;
+  embedded?: boolean;
   title?: string;
 }
 
@@ -36,6 +40,10 @@ export function ModifierBuilder({
   onAddToPack,
   onModifiersChange,
   importedShorthand,
+  shorthand: controlledShorthand,
+  onShorthandChange,
+  ruleNameOverride,
+  embedded = false,
   title = 'Modifier Builder & Live Smart Preview',
 }: ModifierBuilderProps) {
   const characters = useCharacterStore((s) => s.characters);
@@ -47,8 +55,17 @@ export function ModifierBuilder({
     [characters, activeCharacterId],
   );
 
-  const [ruleName, setRuleName] = useState('Arcane Ward');
-  const [shorthand, setShorthand] = useState('+1 ac\n+2 initiative');
+  const [ruleName, setRuleName] = useState('');
+  const [internalShorthand, setInternalShorthand] = useState('');
+  const shorthand = controlledShorthand !== undefined ? controlledShorthand : internalShorthand;
+  const setShorthand = (updater: string | ((prev: string) => string)) => {
+    const next = typeof updater === 'function' ? updater(shorthand) : updater;
+    if (controlledShorthand === undefined) {
+      setInternalShorthand(next);
+    }
+    onShorthandChange?.(next);
+  };
+  const effectiveRuleName = ruleNameOverride !== undefined ? ruleNameOverride : ruleName;
   const [tagTarget, setTagTarget] = useState<string>('ac');
   const [tagStacking, setTagStacking] = useState<StackingRule>('stack');
   const [tagValue, setTagValue] = useState(1);
@@ -59,15 +76,15 @@ export function ModifierBuilder({
   const parsed = useMemo(
     () =>
       parseModifierRules(shorthand, {
-        sourceId: `hb-${ruleName.toLowerCase().replace(/\s+/g, '-') || 'custom'}`,
-        sourceLabel: ruleName.trim() || 'Homebrew Rule',
+        sourceId: `hb-${effectiveRuleName.toLowerCase().replace(/\s+/g, '-') || 'custom'}`,
+        sourceLabel: effectiveRuleName.trim() || 'Homebrew Rule',
       }),
-    [shorthand, ruleName],
+    [shorthand, effectiveRuleName],
   );
 
   useEffect(() => {
     if (!importedShorthand) return;
-    if (importedShorthand.name) {
+    if (importedShorthand.name !== undefined) {
       setRuleName(importedShorthand.name);
     }
     setShorthand(importedShorthand.text);
@@ -121,18 +138,20 @@ export function ModifierBuilder({
     });
   };
 
-  return (
-    <Card title={title}>
+  const content = (
       <div className="tc-homebrew__stack">
-        <label className="tc-homebrew__stack" style={{ gap: 4 }}>
-          <span className="tc-homebrew__label">Rule / Feat Name</span>
-          <input
-            aria-label="Modifier rule name"
-            className="tc-homebrew__input"
-            value={ruleName}
-            onChange={(e) => setRuleName(e.target.value)}
-          />
-        </label>
+        {ruleNameOverride === undefined && (
+          <label className="tc-homebrew__stack" style={{ gap: 4 }}>
+            <span className="tc-homebrew__label">Rule / Feat Name</span>
+            <input
+              aria-label="Modifier rule name"
+              placeholder="e.g. Arcane Ward"
+              className="tc-homebrew__input"
+              value={ruleName}
+              onChange={(e) => setRuleName(e.target.value)}
+            />
+          </label>
+        )}
 
         <div className="tc-homebrew__actions">
           <select
@@ -312,6 +331,7 @@ export function ModifierBuilder({
           )}
         </div>
       </div>
-    </Card>
   );
+
+  return embedded ? content : <Card title={title}>{content}</Card>;
 }

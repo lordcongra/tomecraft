@@ -1,17 +1,13 @@
 import { useMemo, useState } from 'react';
-import { ArrowRightLeft, Copy, Pencil, Plus, Trash2 } from 'lucide-react';
-import { Badge, Button, Card } from '@/components/ui';
+import { ArrowRightLeft, Copy, FileJson, Pencil, Plus, Trash2 } from 'lucide-react';
+import { Badge, Button, Card, Modal } from '@/components/ui';
 import { Adapter2014Modal } from '@/features/homebrew/Adapter2014Modal';
-import { ModifierBuilder } from '@/features/homebrew/ModifierBuilder';
 import { PackJsonTransferCard } from '@/features/homebrew/PackJsonTransferCard';
 import { WorkshopEntryAuthor } from '@/features/homebrew/WorkshopEntryAuthor';
-import {
-  cloneEntryWithNewId,
-  extractEntryModifiers,
-  modifiersToShorthand,
-} from '@/features/homebrew/workshopEntryLoaderUtils';
+import { cloneEntryWithNewId } from '@/features/homebrew/workshopEntryLoaderUtils';
+import { WORKSHOP_CATEGORIES } from '@/features/homebrew/workshopImportUtils';
 import { useHomebrewStore } from '@/store/useHomebrewStore';
-import type { HomebrewEntry, HomebrewPack, Modifier } from '@/types';
+import type { HomebrewEntry, HomebrewPack } from '@/types';
 import '@/features/homebrew/homebrew.css';
 
 export function HomebrewView() {
@@ -31,15 +27,10 @@ export function HomebrewView() {
   const [newPackName, setNewPackName] = useState('');
   const [newPackAuthor, setNewPackAuthor] = useState('Dungeon Master');
   const [adapterOpen, setAdapterOpen] = useState(false);
-  const [liveModifiers, setLiveModifiers] = useState<Modifier[]>([]);
+  const [jsonModalOpen, setJsonModalOpen] = useState(false);
   const [entryToEdit, setEntryToEdit] = useState<{ entry: HomebrewEntry; nonce: number } | null>(
     null,
   );
-  const [importedShorthand, setImportedShorthand] = useState<{
-    text: string;
-    name?: string;
-    nonce: number;
-  } | null>(null);
 
   const createPackWithName = (name: string) => {
     const now = new Date().toISOString();
@@ -70,29 +61,12 @@ export function HomebrewView() {
   };
 
   const handleEditEntry = (entry: HomebrewEntry) => {
-    const nonce = Date.now();
-    setEntryToEdit({ entry, nonce });
-    setImportedShorthand({
-      text: modifiersToShorthand(extractEntryModifiers(entry)),
-      name: entry.name,
-      nonce,
-    });
+    setEntryToEdit({ entry, nonce: Date.now() });
   };
 
   const handleDuplicateEntry = (entry: HomebrewEntry) => {
     if (!activePack) return;
     addEntry(activePack.id, cloneEntryWithNewId(entry));
-  };
-
-  const handleAddFeatQuick = (name: string, description: string, modifiers: Modifier[]) => {
-    if (!activePack) return;
-    addEntry(activePack.id, {
-      id: `entry-${Date.now().toString(36)}`,
-      kind: 'feat',
-      name,
-      description: description || 'Custom homebrew feat.',
-      modifiers,
-    });
   };
 
   return (
@@ -101,141 +75,166 @@ export function HomebrewView() {
         <div>
           <h2>Homebrew Workshop &amp; 2014→2024 Adapter</h2>
           <p className="tc-homebrew__muted">
-            Author spells, feats, items, species, backgrounds, classes &amp; subclasses into IndexedDB packs, preview modifiers live, and transfer validated .json packs.
+            Author spells, feats, items, species, traits, backgrounds, classes &amp; subclasses into IndexedDB packs, preview modifiers live, and transfer validated .json packs.
           </p>
         </div>
-        {activePack && (
-          <Button size="sm" variant="secondary" onClick={() => setAdapterOpen(true)}>
-            <ArrowRightLeft size={14} aria-hidden="true" />
-            <span>2014 → 2024 Adapter</span>
-          </Button>
-        )}
       </header>
 
-      <div className="tc-homebrew__grid">
-        <Card title="Homebrew Packs">
-          <div className="tc-homebrew__stack">
-            <div className="tc-homebrew__actions">
-              <input
-                aria-label="New pack name"
-                placeholder="Pack name (e.g. Sunless Citadel)"
-                className="tc-homebrew__input"
-                style={{ flex: 1 }}
-                value={newPackName}
-                onChange={(e) => setNewPackName(e.target.value)}
-              />
-              <input
-                aria-label="New pack author"
-                placeholder="Author"
-                className="tc-homebrew__input"
-                style={{ width: 130 }}
-                value={newPackAuthor}
-                onChange={(e) => setNewPackAuthor(e.target.value)}
-              />
-              <Button size="sm" variant="primary" onClick={handleCreatePack}>
-                <Plus size={14} aria-hidden="true" />
-                <span>Create</span>
-              </Button>
-            </div>
-
+      <div className="tc-homebrew__pack-bar" role="region" aria-label="Homebrew pack selector">
+        <div className="tc-homebrew__actions" style={{ flex: '1 1 260px' }}>
+          <span className="tc-homebrew__label">Active Pack</span>
+          <select
+            aria-label="Active homebrew pack"
+            className="tc-homebrew__select"
+            style={{ width: 'auto', minWidth: 180, flex: '1 1 180px' }}
+            value={activePack?.id ?? ''}
+            onChange={(e) => setActivePack(e.target.value || null)}
+          >
             {packs.length === 0 ? (
-              <p className="tc-homebrew__muted">No homebrew packs yet. Create one or import a .json pack below.</p>
+              <option value="">No packs created</option>
             ) : (
               packs.map((pack) => (
-                <div key={pack.id} className="tc-homebrew__row">
-                  <div className="tc-homebrew__actions">
-                    <Button
-                      size="sm"
-                      variant={pack.id === activePackId ? 'primary' : 'ghost'}
-                      onClick={() => setActivePack(pack.id)}
-                    >
-                      {pack.name}
-                    </Button>
-                    <Badge tone={pack.ruleset === '2024' ? 'success' : 'warning'}>{pack.ruleset}</Badge>
-                    <span className="tc-homebrew__muted">{pack.entries.length} entries</span>
-                  </div>
-                  <Button
-                    size="sm"
-                    variant="danger"
-                    onClick={() => deletePack(pack.id)}
-                    aria-label={`Delete pack ${pack.name}`}
-                  >
-                    <Trash2 size={14} aria-hidden="true" />
-                  </Button>
-                </div>
+                <option key={pack.id} value={pack.id}>
+                  {pack.name} ({pack.entries.length})
+                </option>
               ))
             )}
+          </select>
+          {activePack && (
+            <>
+              <Badge tone={activePack.ruleset === '2024' ? 'success' : 'warning'}>
+                {activePack.ruleset}
+              </Badge>
+              <Button
+                size="sm"
+                variant="danger"
+                onClick={() => deletePack(activePack.id)}
+                aria-label={`Delete pack ${activePack.name}`}
+                title={`Delete pack ${activePack.name}`}
+              >
+                <Trash2 size={14} aria-hidden="true" />
+              </Button>
+            </>
+          )}
+        </div>
 
-            {activePack && (
-              <div className="tc-homebrew__stack">
-                <span className="tc-homebrew__label">Entries in {activePack.name}</span>
-                {activePack.entries.length === 0 ? (
-                  <p className="tc-homebrew__muted">No entries yet. Author an entry in the Workshop.</p>
-                ) : (
-                  activePack.entries.map((entry) => (
-                    <div key={entry.id} className="tc-homebrew__row">
-                      <div className="tc-homebrew__actions">
-                        <strong>{entry.name}</strong>
-                        <Badge tone="primary">{entry.kind}</Badge>
-                      </div>
-                      <div className="tc-homebrew__actions">
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          onClick={() => handleEditEntry(entry)}
-                          aria-label={`Edit entry ${entry.name}`}
-                          title="Edit entry"
-                        >
-                          <Pencil size={14} aria-hidden="true" />
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          onClick={() => handleDuplicateEntry(entry)}
-                          aria-label={`Duplicate entry ${entry.name}`}
-                          title="Duplicate entry"
-                        >
-                          <Copy size={14} aria-hidden="true" />
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          onClick={() => removeEntry(activePack.id, entry.id)}
-                          aria-label={`Remove entry ${entry.name}`}
-                          title="Remove entry"
-                        >
-                          <Trash2 size={14} aria-hidden="true" />
-                        </Button>
-                      </div>
+        <div className="tc-homebrew__actions" style={{ flex: '1 1 280px' }}>
+          <input
+            aria-label="New pack name"
+            placeholder="New pack name..."
+            className="tc-homebrew__input"
+            style={{ width: 'auto', minWidth: 140, flex: '1 1 140px' }}
+            value={newPackName}
+            onChange={(e) => setNewPackName(e.target.value)}
+          />
+          <input
+            aria-label="New pack author"
+            placeholder="Author"
+            className="tc-homebrew__input"
+            style={{ width: 110 }}
+            value={newPackAuthor}
+            onChange={(e) => setNewPackAuthor(e.target.value)}
+          />
+          <Button size="sm" variant="primary" disabled={!newPackName.trim()} onClick={handleCreatePack}>
+            <Plus size={14} aria-hidden="true" />
+            <span>Create</span>
+          </Button>
+        </div>
+
+        <div className="tc-homebrew__actions">
+          <Button size="sm" variant="secondary" onClick={() => setJsonModalOpen(true)}>
+            <FileJson size={14} aria-hidden="true" />
+            <span>JSON Transfer</span>
+          </Button>
+          {activePack && (
+            <Button size="sm" variant="secondary" onClick={() => setAdapterOpen(true)}>
+              <ArrowRightLeft size={14} aria-hidden="true" />
+              <span>2014 → 2024 Adapter</span>
+            </Button>
+          )}
+        </div>
+      </div>
+
+      <div className="tc-homebrew__grid">
+        <Card title={activePack ? `Entries in ${activePack.name}` : 'Pack Entries'}>
+          {!activePack ? (
+            <p className="tc-homebrew__muted">
+              No active pack selected. Create a pack above or import a .json pack via JSON Transfer.
+            </p>
+          ) : activePack.entries.length === 0 ? (
+            <p className="tc-homebrew__muted">
+              No entries yet. Author an entry in the Workshop.
+            </p>
+          ) : (
+            <div className="tc-homebrew__stack">
+              {WORKSHOP_CATEGORIES.map((cat) => {
+                const groupEntries = activePack.entries.filter((e) => e.kind === cat.kind);
+                if (groupEntries.length === 0) return null;
+                return (
+                  <div key={cat.kind} className="tc-homebrew__stack" style={{ gap: 6 }}>
+                    <div className="tc-homebrew__actions">
+                      <Badge tone="primary">{cat.label}</Badge>
+                      <span className="tc-homebrew__muted">{groupEntries.length}</span>
                     </div>
-                  ))
-                )}
-              </div>
-            )}
-          </div>
+                    {groupEntries.map((entry) => (
+                      <div key={entry.id} className="tc-homebrew__row">
+                        <div className="tc-homebrew__actions">
+                          <strong>{entry.name}</strong>
+                        </div>
+                        <div className="tc-homebrew__actions">
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            onClick={() => handleEditEntry(entry)}
+                            aria-label={`Edit entry ${entry.name}`}
+                            title="Edit entry"
+                          >
+                            <Pencil size={14} aria-hidden="true" />
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            onClick={() => handleDuplicateEntry(entry)}
+                            aria-label={`Duplicate entry ${entry.name}`}
+                            title="Duplicate entry"
+                          >
+                            <Copy size={14} aria-hidden="true" />
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            onClick={() => removeEntry(activePack.id, entry.id)}
+                            aria-label={`Remove entry ${entry.name}`}
+                            title="Remove entry"
+                          >
+                            <Trash2 size={14} aria-hidden="true" />
+                          </Button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                );
+              })}
+            </div>
+          )}
         </Card>
 
         <WorkshopEntryAuthor
           activePack={activePack}
-          liveModifiers={liveModifiers}
           entryToEdit={entryToEdit}
           onCancelEdit={() => setEntryToEdit(null)}
           onCreateDefaultPack={handleEnsureDefaultPack}
           onSaveEntry={addEntry}
-          onImportShorthand={(text, ruleName) =>
-            setImportedShorthand({ text, name: ruleName, nonce: Date.now() })
-          }
         />
       </div>
 
-      <ModifierBuilder
-        title="Stat Modifier Builder & Live Smart Preview (Attached to Workshop Entries)"
-        onModifiersChange={setLiveModifiers}
-        importedShorthand={importedShorthand}
-        onAddToPack={activePack ? handleAddFeatQuick : undefined}
-      />
-
-      <PackJsonTransferCard activePack={activePack} />
+      <Modal
+        open={jsonModalOpen}
+        title="JSON Pack & Character Transfer"
+        onClose={() => setJsonModalOpen(false)}
+      >
+        <PackJsonTransferCard activePack={activePack} />
+      </Modal>
 
       <Adapter2014Modal
         open={adapterOpen}

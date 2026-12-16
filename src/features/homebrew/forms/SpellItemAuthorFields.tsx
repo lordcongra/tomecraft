@@ -259,28 +259,6 @@ export function ItemAuthorFields({ draft, onChange }: ItemAuthorFieldsProps) {
           </>
         )}
       </div>
-      <div className="tc-homebrew__stack" style={{ gap: 4 }}>
-        <span className="tc-homebrew__label">Class Spell Lists</span>
-        <div className="tc-homebrew__pills" role="group" aria-label="Spell class lists">
-          {SPELLCASTING_CLASSES.map((cls) => {
-            const checked = draft.classes.includes(cls.id);
-            return (
-              <label
-                key={cls.id}
-                className="tc-homebrew__checkbox-pill"
-                data-checked={checked ? 'true' : 'false'}
-              >
-                <input
-                  type="checkbox"
-                  checked={checked}
-                  onChange={() => toggleClass(cls.id)}
-                />
-                <span>{cls.name}</span>
-              </label>
-            );
-          })}
-        </div>
-      </div>
       <div className="tc-homebrew__actions">
         <Button
           size="sm"

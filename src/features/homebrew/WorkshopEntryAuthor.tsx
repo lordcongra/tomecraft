@@ -1,26 +1,18 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Check, Copy, Hammer, Plus, X } from 'lucide-react';
-import { Badge, Button, Card } from '@/components/ui';
+import { Badge, Button, Card, DetailsDisclosure } from '@/components/ui';
+import { ModifierBuilder } from '@/features/homebrew/ModifierBuilder';
 import { SRD_CLASSES } from '@/data';
-import {
-  BackgroundAuthorFields,
-  ClassAuthorFields,
-  FeatAuthorFields,
-  SpeciesAuthorFields,
-  SubclassAuthorFields,
-  type BackgroundDraft,
-  type ClassDraft,
-  type SpeciesDraft,
+import type {
+  BackgroundDraft,
+  ClassDraft,
+  SpeciesDraft,
 } from '@/features/homebrew/forms/CharacterOptionAuthorFields';
 import type { GrantChoiceValue } from '@/features/homebrew/forms/GrantChoiceEditor';
 import { MarkdownImportPanel } from '@/features/homebrew/forms/MarkdownImportPanel';
-import {
-  ItemAuthorFields,
-  SpellAuthorFields,
-  type ItemDraft,
-  type SpellDraft,
-} from '@/features/homebrew/forms/SpellItemAuthorFields';
-import { TraitAuthorFields, type TraitDraft } from '@/features/homebrew/forms/TraitAuthorFields';
+import type { ItemDraft, SpellDraft } from '@/features/homebrew/forms/SpellItemAuthorFields';
+import type { TraitDraft } from '@/features/homebrew/forms/TraitAuthorFields';
+import { WorkshopCategoryFields } from '@/features/homebrew/WorkshopCategoryFields';
 import type {
   FeatCategory,
   HomebrewEntry,
@@ -39,6 +31,8 @@ import {
   DEFAULT_TRAIT_DRAFT,
   createDefaultClassDraft,
   extractEntryFormState,
+  extractEntryModifiers,
+  modifiersToShorthand,
 } from '@/features/homebrew/workshopEntryLoaderUtils';
 import {
   WORKSHOP_CATEGORIES as CATEGORIES,
@@ -56,22 +50,18 @@ import {
 
 export interface WorkshopEntryAuthorProps {
   activePack: HomebrewPack | null;
-  liveModifiers: Modifier[];
   entryToEdit?: { entry: HomebrewEntry; nonce: number } | null;
   onCancelEdit?: () => void;
   onCreateDefaultPack?: () => void;
   onSaveEntry: (packId: string, entry: HomebrewEntry) => void;
-  onImportShorthand?: (shorthand: string, ruleName?: string) => void;
 }
 
 export function WorkshopEntryAuthor({
   activePack,
-  liveModifiers,
   entryToEdit,
   onCancelEdit,
   onCreateDefaultPack,
   onSaveEntry,
-  onImportShorthand,
 }: WorkshopEntryAuthorProps) {
   const [kind, setKind] = useState<HomebrewEntryKind>('spell');
   const [name, setName] = useState('');
@@ -79,6 +69,8 @@ export function WorkshopEntryAuthor({
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [editingEntryId, setEditingEntryId] = useState<string | null>(null);
   const [editingEntryName, setEditingEntryName] = useState<string | null>(null);
+  const [liveModifiers, setLiveModifiers] = useState<Modifier[]>([]);
+  const [modifierShorthand, setModifierShorthand] = useState('');
 
   const [spellDraft, setSpellDraft] = useState<SpellDraft>(DEFAULT_SPELL_DRAFT);
   const [itemDraft, setItemDraft] = useState<ItemDraft>(DEFAULT_ITEM_DRAFT);
@@ -116,29 +108,13 @@ export function WorkshopEntryAuthor({
     if (loaded.classDraft) setClassDraft(loaded.classDraft);
     if (loaded.parentClassId) setParentClassId(loaded.parentClassId);
     if (loaded.subclassFeatures) setSubclassFeatures(loaded.subclassFeatures);
+    const entryMods = extractEntryModifiers(entry);
+    setLiveModifiers(entryMods);
+    setModifierShorthand(modifiersToShorthand(entryMods));
     setStatusMsg(`Editing "${entry.name}" (${entry.kind}).`);
   }, [entryToEdit]);
 
   const supportsModifiers = kind !== 'spell' && kind !== 'class';
-
-  const buildEntry = (existingId?: string): HomebrewEntry | null =>
-    buildHomebrewEntry({
-      existingId,
-      kind,
-      name,
-      description,
-      liveModifiers,
-      spellDraft,
-      itemDraft,
-      featCategory,
-      featGrants,
-      speciesDraft,
-      traitDraft,
-      backgroundDraft,
-      classDraft,
-      parentClassId,
-      subclassFeatures,
-    });
 
   const handleImportMarkdown = (parsed: ParsedHomebrewMarkdown, rawMarkdown: string) => {
     setStatusMsg(null);
@@ -152,7 +128,7 @@ export function WorkshopEntryAuthor({
       setDescription(traitBlock.description);
       setTraitDraft(toTraitDraft(traitBlock));
       if (traitBlock.suggestedShorthand.length > 0) {
-        onImportShorthand?.(traitBlock.suggestedShorthand.join('\n'), traitBlock.name);
+        setModifierShorthand(traitBlock.suggestedShorthand.join('\n'));
       }
       setStatusMsg(`Imported trait "${traitBlock.name}" into Trait editor.`);
       return;
@@ -180,7 +156,7 @@ export function WorkshopEntryAuthor({
         traitDetails: merged,
       });
       if (parsed.suggestedShorthand.length > 0) {
-        onImportShorthand?.(parsed.suggestedShorthand.join('\n'), parsed.name);
+        setModifierShorthand(parsed.suggestedShorthand.join('\n'));
       }
       return;
     }
@@ -206,7 +182,7 @@ export function WorkshopEntryAuthor({
     }
 
     if (parsed.suggestedShorthand.length > 0) {
-      onImportShorthand?.(parsed.suggestedShorthand.join('\n'), parsed.name);
+      setModifierShorthand(parsed.suggestedShorthand.join('\n'));
     }
   };
 
@@ -215,10 +191,17 @@ export function WorkshopEntryAuthor({
     setEditingEntryName(null);
     setName('');
     setDescription('');
+    setLiveModifiers([]);
+    setModifierShorthand('');
+    setSpellDraft(DEFAULT_SPELL_DRAFT);
+    setItemDraft(DEFAULT_ITEM_DRAFT);
+    setFeatCategory('general');
     setFeatGrants({ spellGrants: [], choices: [] });
+    setSpeciesDraft(DEFAULT_SPECIES_DRAFT);
     setTraitDraft(DEFAULT_TRAIT_DRAFT);
-    setBackgroundDraft((prev) => ({ ...prev, spellGrants: [], choices: [] }));
-    setClassDraft((prev) => ({ ...prev, featuresByLevel: [] }));
+    setBackgroundDraft(DEFAULT_BACKGROUND_DRAFT);
+    setClassDraft(createDefaultClassDraft());
+    setParentClassId(SRD_CLASSES[0]?.id ?? 'fighter');
     setSubclassFeatures([]);
     onCancelEdit?.();
   };
@@ -226,7 +209,23 @@ export function WorkshopEntryAuthor({
   const handleSave = (asNewCopy = false) => {
     if (!activePack) return;
     const existingId = !asNewCopy && editingEntryId ? editingEntryId : undefined;
-    const entry = buildEntry(existingId);
+    const entry = buildHomebrewEntry({
+      existingId,
+      kind,
+      name,
+      description,
+      liveModifiers,
+      spellDraft,
+      itemDraft,
+      featCategory,
+      featGrants,
+      speciesDraft,
+      traitDraft,
+      backgroundDraft,
+      classDraft,
+      parentClassId,
+      subclassFeatures,
+    });
     if (!entry) return;
     onSaveEntry(activePack.id, entry);
     setStatusMsg(
@@ -252,7 +251,10 @@ export function WorkshopEntryAuthor({
               size="sm"
               variant={kind === cat.kind ? 'primary' : 'ghost'}
               onClick={() => {
-                setKind(cat.kind);
+                if (cat.kind !== kind) {
+                  resetFormFields();
+                  setKind(cat.kind);
+                }
                 setStatusMsg(null);
               }}
             >
@@ -290,43 +292,31 @@ export function WorkshopEntryAuthor({
           />
         </label>
 
-        {kind === 'spell' && <SpellAuthorFields draft={spellDraft} onChange={setSpellDraft} />}
-        {kind === 'item' && <ItemAuthorFields draft={itemDraft} onChange={setItemDraft} />}
-        {kind === 'feat' && (
-          <FeatAuthorFields
-            category={featCategory}
-            grants={featGrants}
-            onChange={setFeatCategory}
-            onGrantsChange={setFeatGrants}
-          />
-        )}
-        {kind === 'species' && (
-          <SpeciesAuthorFields
-            draft={speciesDraft}
-            savedTraits={savedTraits}
-            onChange={setSpeciesDraft}
-            onImportShorthand={onImportShorthand}
-          />
-        )}
-        {kind === 'trait' && (
-          <TraitAuthorFields
-            draft={traitDraft}
-            liveModifiers={liveModifiers}
-            onChange={setTraitDraft}
-          />
-        )}
-        {kind === 'background' && (
-          <BackgroundAuthorFields draft={backgroundDraft} onChange={setBackgroundDraft} />
-        )}
-        {kind === 'class' && <ClassAuthorFields draft={classDraft} onChange={setClassDraft} />}
-        {kind === 'subclass' && (
-          <SubclassAuthorFields
-            parentClassId={parentClassId}
-            featuresByLevel={subclassFeatures}
-            onChange={setParentClassId}
-            onFeaturesChange={setSubclassFeatures}
-          />
-        )}
+        <WorkshopCategoryFields
+          kind={kind}
+          spellDraft={spellDraft}
+          onSpellChange={setSpellDraft}
+          itemDraft={itemDraft}
+          onItemChange={setItemDraft}
+          featCategory={featCategory}
+          featGrants={featGrants}
+          onFeatCategoryChange={setFeatCategory}
+          onFeatGrantsChange={setFeatGrants}
+          speciesDraft={speciesDraft}
+          savedTraits={savedTraits}
+          onSpeciesChange={setSpeciesDraft}
+          traitDraft={traitDraft}
+          liveModifiers={liveModifiers}
+          onTraitChange={setTraitDraft}
+          backgroundDraft={backgroundDraft}
+          onBackgroundChange={setBackgroundDraft}
+          classDraft={classDraft}
+          onClassChange={setClassDraft}
+          parentClassId={parentClassId}
+          subclassFeatures={subclassFeatures}
+          onParentClassChange={setParentClassId}
+          onSubclassFeaturesChange={setSubclassFeatures}
+        />
 
         <label className="tc-homebrew__stack" style={{ gap: 4 }}>
           <span className="tc-homebrew__label">Description / Rules Notes</span>
@@ -339,53 +329,52 @@ export function WorkshopEntryAuthor({
           />
         </label>
 
-        <div className="tc-homebrew__actions" style={{ justifyContent: 'space-between' }}>
-          <div className="tc-homebrew__actions">
-            {editingEntryId ? (
-              <>
-                <Button
-                  size="sm"
-                  variant="primary"
-                  disabled={!activePack || !name.trim()}
-                  onClick={() => handleSave(false)}
-                >
-                  <Check size={14} aria-hidden="true" />
-                  <span>Update {editingEntryName || name.trim() || kind}</span>
-                </Button>
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  disabled={!activePack || !name.trim()}
-                  onClick={() => handleSave(true)}
-                >
-                  <Copy size={14} aria-hidden="true" />
-                  <span>Save as New Copy</span>
-                </Button>
-                <Button size="sm" variant="ghost" onClick={handleCancelEdit}>
-                  <X size={14} aria-hidden="true" />
-                  <span>Cancel Edit</span>
-                </Button>
-              </>
-            ) : (
-              <Button
-                size="sm"
-                variant="primary"
-                disabled={!activePack || !name.trim()}
-                onClick={() => handleSave(false)}
-              >
-                <Plus size={14} aria-hidden="true" />
-                <span>
-                  {activePack ? `Save ${kind} to ${activePack.name}` : 'Select or create a Pack first'}
-                </span>
+        {supportsModifiers && (
+          <DetailsDisclosure
+            label="Stat Modifiers & Live Smart Preview"
+            summary={
+              liveModifiers.length > 0 ? `${liveModifiers.length} modifier(s) attached` : 'Optional'
+            }
+            defaultOpen={liveModifiers.length > 0}
+          >
+            <ModifierBuilder
+              embedded
+              ruleNameOverride={name}
+              shorthand={modifierShorthand}
+              onShorthandChange={setModifierShorthand}
+              onModifiersChange={setLiveModifiers}
+            />
+          </DetailsDisclosure>
+        )}
+
+        <div className="tc-homebrew__actions">
+          {editingEntryId ? (
+            <>
+              <Button size="sm" variant="primary" disabled={!activePack || !name.trim()} onClick={() => handleSave(false)}>
+                <Check size={14} aria-hidden="true" />
+                <span>Update {editingEntryName || name.trim() || kind}</span>
               </Button>
-            )}
-            {supportsModifiers && (
-              <Badge tone={liveModifiers.length > 0 ? 'success' : 'primary'}>
-                <Hammer size={12} aria-hidden="true" />
-                <span>{liveModifiers.length} modifier(s) attached</span>
-              </Badge>
-            )}
-          </div>
+              <Button size="sm" variant="secondary" disabled={!activePack || !name.trim()} onClick={() => handleSave(true)}>
+                <Copy size={14} aria-hidden="true" />
+                <span>Save as New Copy</span>
+              </Button>
+              <Button size="sm" variant="ghost" onClick={handleCancelEdit}>
+                <X size={14} aria-hidden="true" />
+                <span>Cancel Edit</span>
+              </Button>
+            </>
+          ) : (
+            <Button size="sm" variant="primary" disabled={!activePack || !name.trim()} onClick={() => handleSave(false)}>
+              <Plus size={14} aria-hidden="true" />
+              <span>{activePack ? `Save ${kind} to ${activePack.name}` : 'Select or create a Pack first'}</span>
+            </Button>
+          )}
+          {supportsModifiers && (
+            <Badge tone={liveModifiers.length > 0 ? 'success' : 'primary'}>
+              <Hammer size={12} aria-hidden="true" />
+              <span>{liveModifiers.length} modifier(s) attached</span>
+            </Badge>
+          )}
         </div>
 
         {statusMsg && <p className="tc-homebrew__success">{statusMsg}</p>}
