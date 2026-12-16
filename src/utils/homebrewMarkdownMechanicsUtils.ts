@@ -196,16 +196,6 @@ export function extractChoicesFromProse(cleanProse: string): {
     summaries.add('Choice: 1 Damage Type');
   }
 
-  const spellChoiceMatch =
-    /\b(?:learn|know|choose)\s+(one|two|three|\d+|a)\s+(?:[A-Za-z]+\s+)?(?:cantrip|(?:\d+(?:st|nd|rd|th)-level\s+)?spell)s?\s+of\s+your\s+choice\b/i.exec(
-      cleanProse,
-    );
-  if (spellChoiceMatch) {
-    const count = parseWordCount(spellChoiceMatch[1]);
-    choices.push({ kind: 'spell', count });
-    summaries.add(`Choice: ${count} Spell${count > 1 ? 's' : ''}`);
-  }
-
   return { choices, summaries: [...summaries] };
 }
 

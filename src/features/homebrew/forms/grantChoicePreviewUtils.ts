@@ -74,8 +74,19 @@ export function formatSpellGrantPreview(grant: TraitSpellGrant): string {
           ? `level ${grant.spellLevel} spell`
           : `level ${grant.spellLevel} spells`;
 
+  const mappedLists = grant.abilitySpellListMap
+    ? Object.entries(grant.abilitySpellListMap)
+        .filter(([, lists]) => lists && lists.length > 0)
+        .map(([ab, lists]) => `${ab.toUpperCase()}: ${(lists ?? []).join('/')}`)
+        .join('; ')
+    : '';
+
   const listLabel =
-    grant.spellList && grant.spellList !== 'any' ? ` from ${grant.spellList}` : '';
+    grant.spellList && grant.spellList !== 'any'
+      ? ` from ${grant.spellList}`
+      : mappedLists
+        ? ` from [${mappedLists}]`
+        : '';
 
   return `Pick ${count} ${levelLabel}${listLabel}${suffix}`;
 }

@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react';
 import { Check } from 'lucide-react';
 import { Badge, Button, Modal } from '@/components/ui';
+import { ChoiceResolverSpellSection } from '@/features/build/ChoiceResolverSpellSection';
 import {
   ALL_SKILL_SLUGS,
   applyGrantResolution,
-  filterSpellsForGrant,
   formatSkillLabel,
   parseResolvedTokensToInput,
   type GrantResolutionInput,
@@ -22,8 +22,6 @@ export interface ChoiceResolverModalProps {
   onClose: () => void;
   onApply: (nextCharacter: Character) => void;
 }
-
-const CASTING_ABILITIES: ReadonlyArray<'int' | 'wis' | 'cha'> = ['int', 'wis', 'cha'];
 
 export function ChoiceResolverModal({
   open,
@@ -141,91 +139,13 @@ export function ChoiceResolverModal({
       }
     >
       <div className="tc-build__list">
-        {source.spellGrants.map((grant, idx) => {
-          const count = grant.count ?? 1;
-          const pool = filterSpellsForGrant(spellCatalog, grant);
-          const selected = input.spellsByGrantIndex[idx] ?? [];
-
-          if (grant.spellName) {
-            return (
-              <div key={`sg-${idx}`} className="tc-build__choice-block">
-                <div className="tc-build__row-info">
-                  <span className="tc-build__label">Fixed Spell</span>
-                  <Badge tone="primary">{grant.spellName}</Badge>
-                  {grant.castFrequency && <Badge tone="neutral">{grant.castFrequency}</Badge>}
-                </div>
-              </div>
-            );
-          }
-
-          const listLabel = grant.spellList && grant.spellList !== 'any' ? `${grant.spellList} ` : '';
-          const levelLabel = grant.spellLevel === 0 ? 'Cantrip' : `Level ${grant.spellLevel ?? 1} Spell`;
-
-          return (
-            <div key={`sg-${idx}`} className="tc-build__choice-block">
-              <div className="tc-build__row-top">
-                <span className="tc-build__label">
-                  Choose {count} {listLabel}
-                  {levelLabel}
-                  {count > 1 ? 's' : ''}
-                </span>
-                <div className="tc-build__row-info">
-                  {grant.schools && grant.schools.length > 0 && (
-                    <Badge tone="neutral">{grant.schools.join(' / ')}</Badge>
-                  )}
-                  {grant.castFrequency && <Badge tone="neutral">{grant.castFrequency}</Badge>}
-                  <Badge tone={selected.length === count ? 'success' : 'warning'}>
-                    {selected.length} / {count}
-                  </Badge>
-                </div>
-              </div>
-              {pool.length === 0 ? (
-                <p className="tc-build__muted">No matching spells found in catalog.</p>
-              ) : (
-                <div className="tc-build__pills">
-                  {pool.map((spell) => {
-                    const active = selected.includes(spell.id);
-                    const disabled = !active && count > 1 && selected.length >= count;
-                    return (
-                      <Button
-                        key={spell.id}
-                        size="sm"
-                        variant={active ? 'primary' : 'ghost'}
-                        disabled={disabled}
-                        onClick={() => toggleSpell(idx, spell.id, count)}
-                      >
-                        {spell.name}
-                      </Button>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-          );
-        })}
-
-        {needsCastingAbility && (
-          <div className="tc-build__choice-block">
-            <div className="tc-build__row-top">
-              <span className="tc-build__label">Spellcasting Ability</span>
-              <Badge tone={input.spellcastingAbility ? 'success' : 'warning'}>
-                {input.spellcastingAbility ? input.spellcastingAbility.toUpperCase() : 'Required'}
-              </Badge>
-            </div>
-            <div className="tc-build__pills">
-              {CASTING_ABILITIES.map((ab) => (
-                <Button
-                  key={ab}
-                  size="sm"
-                  variant={input.spellcastingAbility === ab ? 'primary' : 'ghost'}
-                  onClick={() => setInput((prev) => ({ ...prev, spellcastingAbility: ab }))}
-                >
-                  {ab.toUpperCase()}
-                </Button>
-              ))}
-            </div>
-          </div>
-        )}
+        <ChoiceResolverSpellSection
+          source={source}
+          input={input}
+          spellCatalog={spellCatalog}
+          onToggleSpell={toggleSpell}
+          onUpdateInput={setInput}
+        />
 
         {source.choices.map((choice, idx) => {
           const selected = input.choicesByIndex[idx] ?? [];

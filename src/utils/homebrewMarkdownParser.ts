@@ -336,7 +336,7 @@ export function parseSingleTraitMarkdown(
 
     const cleanLine = stripMarkdownFormatting(trimmed.replace(/^[-*+]\s+/, ''));
     const typeMatch = /^Type\s*:\s*(.+)$/i.exec(cleanLine);
-    if (typeMatch && !traitTypeLabel && subTraits.length === 0) {
+    if (typeMatch && !traitTypeLabel) {
       traitTypeLabel = typeMatch[1].trim();
       const inferred = inferCategoryFromTypeLabel(traitTypeLabel);
       if (inferred) category = inferred;

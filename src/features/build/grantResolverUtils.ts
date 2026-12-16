@@ -45,6 +45,7 @@ export function formatSkillLabel(slug: string): string {
 export function filterSpellsForGrant(
   spellCatalog: readonly CatalogSpell[],
   grant: TraitSpellGrant,
+  chosenAbility?: 'int' | 'wis' | 'cha',
 ): CatalogSpell[] {
   if (grant.spellName) {
     const target = grant.spellName.trim().toLowerCase();
@@ -53,11 +54,20 @@ export function filterSpellsForGrant(
     );
   }
 
+  const mappedLists =
+    chosenAbility && grant.abilitySpellListMap
+      ? grant.abilitySpellListMap[chosenAbility]?.map((c) => c.toLowerCase())
+      : undefined;
+
   return spellCatalog.filter((spell) => {
     if (grant.spellLevel !== undefined && spell.level !== grant.spellLevel) {
       return false;
     }
-    if (grant.spellList && grant.spellList.toLowerCase() !== 'any') {
+    if (mappedLists && mappedLists.length > 0) {
+      if (!spell.classes?.some((c) => mappedLists.includes(c.toLowerCase()))) {
+        return false;
+      }
+    } else if (grant.spellList && grant.spellList.toLowerCase() !== 'any') {
       const targetClass = grant.spellList.toLowerCase();
       if (!spell.classes?.some((c) => c.toLowerCase() === targetClass)) {
         return false;
@@ -71,6 +81,26 @@ export function filterSpellsForGrant(
     }
     return true;
   });
+}
+
+/**
+ * Prune selected spell IDs across a GrantSource's spellGrants when switching casting ability.
+ */
+export function pruneSpellsForAbility(
+  source: GrantSource,
+  spellsByGrantIndex: Record<number, string[]>,
+  spellCatalog: readonly CatalogSpell[],
+  ability: 'int' | 'wis' | 'cha',
+): Record<number, string[]> {
+  const next: Record<number, string[]> = {};
+  source.spellGrants.forEach((grant, idx) => {
+    const current = spellsByGrantIndex[idx] ?? [];
+    if (current.length === 0) return;
+    const validIds = new Set(filterSpellsForGrant(spellCatalog, grant, ability).map((s) => s.id));
+    const kept = current.filter((id) => validIds.has(id));
+    if (kept.length > 0) next[idx] = kept;
+  });
+  return next;
 }
 
 /**

@@ -26,6 +26,13 @@ export const TraitSpellGrantSchema: z.ZodType<TraitSpellGrant> = z.object({
   unlockLevel: z.number().int().min(1).max(20).optional(),
   castFrequency: z.enum(['1/Long Rest', '1/Short Rest', 'at-will']).optional(),
   abilityRule: z.enum(['int', 'wis', 'cha', 'choice', 'class-tied']).optional(),
+  abilitySpellListMap: z
+    .object({
+      int: z.array(z.string()).optional(),
+      wis: z.array(z.string()).optional(),
+      cha: z.array(z.string()).optional(),
+    })
+    .optional(),
   alwaysPrepared: z.boolean().optional(),
 });
 

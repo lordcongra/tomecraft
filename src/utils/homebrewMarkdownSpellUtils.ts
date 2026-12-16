@@ -27,9 +27,39 @@ const CLASS_SPELL_LISTS = [
   'Ranger',
 ];
 
+export function detectAbilitySpellListMap(
+  cleanProse: string,
+): Partial<Record<'int' | 'wis' | 'cha', string[]>> | undefined {
+  const map: Partial<Record<'int' | 'wis' | 'cha', string[]>> = {};
+  const clauseRegex = /\b(intelligence|wisdom|charisma)\s+for\s+([A-Za-z,\s]+?)\s+spells?\b/gi;
+
+  for (const match of cleanProse.matchAll(clauseRegex)) {
+    const abilityKey = ABILITY_NAME_TO_KEY[match[1].toLowerCase()];
+    if (abilityKey !== 'int' && abilityKey !== 'wis' && abilityKey !== 'cha') continue;
+
+    const lists = splitListItems(match[2])
+      .map((item) =>
+        CLASS_SPELL_LISTS.find((cls) => cls.toLowerCase() === item.trim().toLowerCase()),
+      )
+      .filter((cls): cls is string => Boolean(cls));
+
+    if (lists.length > 0) {
+      map[abilityKey] = [...new Set([...(map[abilityKey] ?? []), ...lists])];
+    }
+  }
+
+  return Object.keys(map).length > 0 ? map : undefined;
+}
+
 export function detectSpellcastingAbilityRule(
   cleanProse: string,
 ): SpellcastingAbilityRule | undefined {
+  const abilitySpellListMap = detectAbilitySpellListMap(cleanProse);
+  if (abilitySpellListMap) {
+    const keys = Object.keys(abilitySpellListMap) as Array<'int' | 'wis' | 'cha'>;
+    if (keys.length >= 2) return 'choice';
+    if (keys.length === 1) return keys[0];
+  }
   if (
     /\bintelligence,\s*wisdom,\s*or\s*charisma\b/i.test(cleanProse) ||
     /\bchoose\s+(?:intelligence,\s*wisdom,\s*or\s*charisma)\b/i.test(cleanProse)
@@ -131,6 +161,7 @@ export function extractSpellGrantsFromProse(
   const grantedSpells = new Set<string>();
   const summaries = new Set<string>();
   const abilityRule = detectSpellcastingAbilityRule(cleanProse);
+  const abilitySpellListMap = detectAbilitySpellListMap(cleanProse);
 
   if (abilityRule === 'choice') {
     summaries.add('Spellcasting Ability: INT/WIS/CHA (Choice)');
@@ -179,43 +210,71 @@ export function extractSpellGrantsFromProse(
     }
 
     if (specificNames.size === 0) {
-      const clauses = cleanSent
-        .split(/\band\s+(?=(?:one|two|three|\d+|a|an)\s+(?:cantrip|level\s*\d+|\d+(?:st|nd|rd|th)-level))/i)
-        .filter(Boolean);
+      const isConditionalFollowUp =
+        /^(?:if\s+you|when\s+you\s+(?:select|choose))\b/i.test(cleanSent) &&
+        spellGrants.length > 0;
 
-      for (const clause of clauses) {
-        const spellList = detectSpellListFromClause(clause);
-        const schools = detectSchoolsFromClause(clause);
-        const cantripMatch = /\b(\d+|one|two|three)\s+cantrips?\b/i.exec(clause);
-        const leveledMatch =
-          /\b(\d+|one|two|three)?\s*(?:level\s*(\d+)|(\d+)(?:st|nd|rd|th)-level)\b/i.exec(clause);
-        const spellLevel = cantripMatch
-          ? 0
-          : leveledMatch
-            ? Number.parseInt(leveledMatch[2] ?? leveledMatch[3], 10)
-            : undefined;
-        const count = cantripMatch
-          ? parseWordCount(cantripMatch[1])
-          : leveledMatch?.[1]
-            ? parseWordCount(leveledMatch[1])
-            : 1;
+      if (isConditionalFollowUp) {
+        const mentionedLvlMatch =
+          /\b(?:level\s*(\d+)|(\d+)(?:st|nd|rd|th)-level)\b/i.exec(cleanSent);
+        const mentionedLevel = mentionedLvlMatch
+          ? Number.parseInt(mentionedLvlMatch[1] ?? mentionedLvlMatch[2], 10)
+          : undefined;
+        const targetGrant =
+          (mentionedLevel !== undefined
+            ? [...spellGrants].reverse().find((g) => g.spellLevel === mentionedLevel)
+            : undefined) ?? spellGrants[spellGrants.length - 1];
 
-        if (spellLevel !== undefined || spellList || schools.length > 0) {
-          spellGrants.push({
-            count,
-            ...(spellLevel !== undefined ? { spellLevel } : {}),
-            ...(spellList ? { spellList } : {}),
-            ...(schools.length > 0 ? { schools } : {}),
-            ...(unlockLevel ? { unlockLevel } : {}),
-            ...(castFrequency ? { castFrequency } : {}),
-            ...(alwaysPrepared ? { alwaysPrepared: true } : {}),
-            ...(abilityRule ? { abilityRule } : {}),
-          });
-          if (spellLevel === 0) {
-            summaries.add(`Grants ${count} Cantrip${count > 1 ? 's' : ''}`);
+        if (targetGrant) {
+          if (castFrequency && !targetGrant.castFrequency) {
+            targetGrant.castFrequency = castFrequency;
           }
-          if (spellList) summaries.add(`Spell List: ${spellList}`);
-          if (schools.length > 0) summaries.add(`Spell School: ${schools.join(', ')}`);
+          if (alwaysPrepared) {
+            targetGrant.alwaysPrepared = true;
+          }
+        }
+      } else {
+        const clauses = cleanSent
+          .split(/\band\s+(?=(?:one|two|three|\d+|a|an)\s+(?:cantrip|level\s*\d+|\d+(?:st|nd|rd|th)-level))/i)
+          .filter(Boolean);
+
+        for (const clause of clauses) {
+          const spellList = detectSpellListFromClause(clause);
+          const schools = detectSchoolsFromClause(clause);
+          const cantripMatch = /\b(\d+|one|two|three)\s+cantrips?\b/i.exec(clause);
+          const leveledMatch =
+            /\b(\d+|one|two|three)?\s*(?:level\s*(\d+)|(\d+)(?:st|nd|rd|th)-level)\b/i.exec(clause);
+          const spellLevel = cantripMatch
+            ? 0
+            : leveledMatch
+              ? Number.parseInt(leveledMatch[2] ?? leveledMatch[3], 10)
+              : undefined;
+          const count = cantripMatch
+            ? parseWordCount(cantripMatch[1])
+            : leveledMatch?.[1]
+              ? parseWordCount(leveledMatch[1])
+              : 1;
+
+          if (spellLevel !== undefined || spellList || schools.length > 0) {
+            spellGrants.push({
+              count,
+              ...(spellLevel !== undefined ? { spellLevel } : {}),
+              ...(spellList ? { spellList } : {}),
+              ...(schools.length > 0 ? { schools } : {}),
+              ...(unlockLevel ? { unlockLevel } : {}),
+              ...(castFrequency ? { castFrequency } : {}),
+              ...(alwaysPrepared ? { alwaysPrepared: true } : {}),
+              ...(abilityRule ? { abilityRule } : {}),
+              ...(abilitySpellListMap ? { abilitySpellListMap } : {}),
+            });
+            if (spellLevel === 0) {
+              summaries.add(`Grants ${count} Cantrip${count > 1 ? 's' : ''}`);
+            } else if (spellLevel !== undefined && spellLevel >= 1) {
+              summaries.add(`Grants ${count} Level ${spellLevel} Spell${count > 1 ? 's' : ''}`);
+            }
+            if (spellList) summaries.add(`Spell List: ${spellList}`);
+            if (schools.length > 0) summaries.add(`Spell School: ${schools.join(', ')}`);
+          }
         }
       }
     }

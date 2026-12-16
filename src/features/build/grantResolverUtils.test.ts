@@ -6,6 +6,7 @@ import {
   getPendingGrantSources,
   isGrantSourceResolved,
   parseResolvedTokensToInput,
+  pruneSpellsForAbility,
 } from '@/features/build/grantResolverUtils';
 import type { HomebrewPack } from '@/types';
 import {
@@ -329,5 +330,46 @@ describe('grantResolverUtils', () => {
         }),
       ]),
     );
+  });
+
+  it('filters spells by abilitySpellListMap for chosenAbility and prunes invalid picks on ability switch', () => {
+    const grant = {
+      count: 1,
+      spellLevel: 1,
+      abilityRule: 'choice' as const,
+      abilitySpellListMap: {
+        int: ['Wizard'],
+        wis: ['Cleric', 'Druid'],
+        cha: ['Bard', 'Sorcerer', 'Warlock'],
+      },
+    };
+
+    const intSpells = filterSpellsForGrant(spellCatalog, grant, 'int');
+    expect(intSpells.every((s) => s.level === 1 && s.classes?.some((c) => c.toLowerCase() === 'wizard'))).toBe(true);
+    expect(intSpells.some((s) => s.id === 'shield')).toBe(true);
+    expect(intSpells.some((s) => s.id === 'bless')).toBe(false);
+
+    const wisSpells = filterSpellsForGrant(spellCatalog, grant, 'wis');
+    expect(
+      wisSpells.every(
+        (s) =>
+          s.level === 1 &&
+          s.classes?.some((c) => ['cleric', 'druid'].includes(c.toLowerCase())),
+      ),
+    ).toBe(true);
+    expect(wisSpells.some((s) => s.id === 'bless')).toBe(true);
+    expect(wisSpells.some((s) => s.id === 'shield')).toBe(false);
+
+    const source = {
+      sourceKey: 'species:wechselkind:magical-savvy',
+      label: 'Wechselkind: Magical Savvy',
+      kind: 'species-trait' as const,
+      spellGrants: [grant],
+      choices: [],
+    };
+    const prunedOnWis = pruneSpellsForAbility(source, { 0: ['shield'] }, spellCatalog, 'wis');
+    expect(prunedOnWis[0]).toBeUndefined();
+    const keptOnInt = pruneSpellsForAbility(source, { 0: ['shield'] }, spellCatalog, 'int');
+    expect(keptOnInt[0]).toEqual(['shield']);
   });
 });

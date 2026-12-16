@@ -54,7 +54,7 @@ You learn one cantrip of your choice from the Wizard spell list.
     const savvy = parsed.traits[2];
     expect(savvy.repeatable).toBe(true);
     expect(savvy.grantedSpells ?? []).not.toContain('Disguise Self');
-    expect(savvy.choices?.some((c) => c.kind === 'skill')).toBe(false);
+    expect(savvy.choices?.some((c) => c.kind === 'skill') ?? false).toBe(false);
     expect(savvy.spellGrants).toHaveLength(1);
     expect(savvy.subTraits?.[0]).toMatchObject({
       name: 'Magical Savant',

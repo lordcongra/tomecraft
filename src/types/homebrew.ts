@@ -46,6 +46,8 @@ export interface TraitSpellGrant {
   castFrequency?: '1/Long Rest' | '1/Short Rest' | 'at-will';
   /** Spellcasting ability rule */
   abilityRule?: SpellcastingAbilityRule;
+  /** Optional mapping from chosen casting ability to allowed class spell lists */
+  abilitySpellListMap?: Partial<Record<'int' | 'wis' | 'cha', string[]>>;
   /** True when the spell is always prepared */
   alwaysPrepared?: boolean;
 }
