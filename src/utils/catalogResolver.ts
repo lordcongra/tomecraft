@@ -55,6 +55,8 @@ export interface CatalogClass extends CatalogMeta {
   savingThrowProficiencies: [AbilityKey, AbilityKey];
   spellcastingAbility?: AbilityKey;
   weaponMasteryCount?: number;
+  skillChoicesCount?: number;
+  skillOptions?: string[];
   resourceTemplates: ResourceTemplate[];
   description?: string;
   featuresByLevel?: LevelFeature[];
@@ -175,6 +177,8 @@ export function resolveClassCatalog(packs: readonly HomebrewPack[]): CatalogClas
     savingThrowProficiencies: c.savingThrowProficiencies,
     spellcastingAbility: c.spellcastingAbility,
     weaponMasteryCount: c.weaponMasteryCount,
+    skillChoicesCount: c.skillChoicesCount,
+    skillOptions: c.skillOptions ? [...c.skillOptions] : undefined,
     resourceTemplates: c.resourceTemplates,
     featuresByLevel: c.featuresByLevel,
     source: 'srd',

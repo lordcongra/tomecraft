@@ -10,12 +10,7 @@ import {
 } from '@/features/build/buildUtils';
 import { syncCharacterSpellSlots } from '@/features/build/levelUpUtils';
 import { type GrantSource } from '@/features/build/grantResolverUtils';
-import {
-  computeLevel1MaxHp,
-  createPointBuyBaseline,
-  createStandardArrayAbilities,
-  getPointBuySpent,
-} from '@/features/build/guidedWizardUtils';
+import { computeLevel1MaxHp } from '@/features/build/guidedWizardUtils';
 import {
   WizardAbilityStep,
   WizardSummaryStep,
@@ -81,6 +76,7 @@ export function GuidedBuilderWizard({
   const [tripleAsi, setTripleAsi] = useState<[AbilityKey, AbilityKey, AbilityKey]>(['str', 'dex', 'con']);
   const [asiError, setAsiError] = useState<string | null>(null);
   const [abilityMethod, setAbilityMethod] = useState<AbilityMethod>('standard');
+  const [overwriteMultiLevelHp, setOverwriteMultiLevelHp] = useState(false);
 
   const matchedSpecies = useMemo(
     () => speciesCatalog.find((s) => s.name.toLowerCase() === character.species.trim().toLowerCase()) ?? null,
@@ -105,7 +101,6 @@ export function GuidedBuilderWizard({
       ? matchedBackground.abilityOptions
       : ABILITY_KEYS;
 
-  const pointBuySpent = useMemo(() => getPointBuySpent(character.baseAbilities), [character.baseAbilities]);
   const hpBreakdown = useMemo(
     () => computeLevel1MaxHp(character, stats.abilities.con.modifier),
     [character, stats.abilities.con.modifier],
@@ -165,20 +160,13 @@ export function GuidedBuilderWizard({
     if (found) onUpdateCharacter(syncCharacterSpellSlots(addClassToCharacter(next, found)));
   };
 
-  const handleMethodChange = (method: AbilityMethod) => {
-    setAbilityMethod(method);
-    if (method === 'standard') {
-      onUpdateCharacter({ ...character, baseAbilities: createStandardArrayAbilities() });
-    } else if (method === 'point-buy') {
-      onUpdateCharacter({ ...character, baseAbilities: createPointBuyBaseline() });
-    }
-  };
-
   const handleFinishWizard = () => {
-    onUpdateCharacter({
-      ...character,
-      hp: { ...character.hp, max: hpBreakdown.total, current: hpBreakdown.total },
-    });
+    if (stats.totalLevel <= 1 || overwriteMultiLevelHp) {
+      onUpdateCharacter({
+        ...character,
+        hp: { ...character.hp, max: hpBreakdown.total, current: hpBreakdown.total },
+      });
+    }
     onComplete();
   };
 
@@ -237,6 +225,7 @@ export function GuidedBuilderWizard({
             character={character}
             classCatalog={classCatalog}
             matchedClass={matchedClass}
+            matchedBackground={matchedBackground}
             onClassChange={handleClassChange}
             onUpdateCharacter={onUpdateCharacter}
           />
@@ -246,22 +235,38 @@ export function GuidedBuilderWizard({
           <WizardAbilityStep
             character={character}
             stats={stats}
+            primaryAbilities={matchedClass?.primaryAbilities ?? []}
             abilityMethod={abilityMethod}
-            pointBuySpent={pointBuySpent}
-            onMethodChange={handleMethodChange}
+            onMethodChange={setAbilityMethod}
             onUpdateCharacter={onUpdateCharacter}
           />
         )}
 
         {step === 4 && (
-          <WizardSummaryStep
-            character={character}
-            stats={stats}
-            hpBreakdown={hpBreakdown}
-            pendingGrants={pendingGrants}
-            pendingKeySet={pendingKeySet}
-            onConfigureGrant={onConfigureGrant}
-          />
+          <>
+            <WizardSummaryStep
+              character={character}
+              stats={stats}
+              hpBreakdown={hpBreakdown}
+              pendingGrants={pendingGrants}
+              pendingKeySet={pendingKeySet}
+              onConfigureGrant={onConfigureGrant}
+            />
+            {stats.totalLevel > 1 && (
+              <label className="tc-build__row" style={{ cursor: 'pointer' }}>
+                <span className="tc-build__row-info">
+                  <input
+                    type="checkbox"
+                    checked={overwriteMultiLevelHp}
+                    onChange={(e) => setOverwriteMultiLevelHp(e.target.checked)}
+                  />
+                  <span className="tc-build__detail-text">
+                    Overwrite existing Level {stats.totalLevel} HP ({character.hp.max}) with Level 1 HP ({hpBreakdown.total})
+                  </span>
+                </span>
+              </label>
+            )}
+          </>
         )}
 
         <footer className="tc-build__wizard-footer">
@@ -277,7 +282,13 @@ export function GuidedBuilderWizard({
           ) : (
             <Button size="sm" variant="primary" onClick={handleFinishWizard}>
               <Sparkles size={14} aria-hidden="true" />
-              <span>Apply Lv 1 HP ({hpBreakdown.total}) & Finish</span>
+              <span>
+                {stats.totalLevel <= 1
+                  ? `Apply Lv 1 HP (${hpBreakdown.total}) & Finish`
+                  : overwriteMultiLevelHp
+                    ? `Overwrite HP (${hpBreakdown.total}) & Finish`
+                    : `Finish (Keep Lv ${stats.totalLevel} HP)`}
+              </span>
               <Check size={14} aria-hidden="true" />
             </Button>
           )}

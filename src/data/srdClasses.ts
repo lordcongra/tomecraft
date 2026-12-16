@@ -1,5 +1,8 @@
 import { SRD_CLASS_FEATURES } from '@/data/srdClassFeatures';
 import type { AbilityKey, LevelFeature, ResourcePool, ResourceTemplate } from '@/types';
+import { SKILL_ABILITY_MAP } from '@/utils/statResolver';
+
+const ALL_SKILL_SLUGS = Object.keys(SKILL_ABILITY_MAP);
 
 export interface SrdSubclassTemplate {
   id: string;
@@ -18,6 +21,8 @@ export interface SrdClassTemplate {
   savingThrowProficiencies: [AbilityKey, AbilityKey];
   spellcastingAbility?: AbilityKey;
   weaponMasteryCount?: number;
+  skillChoicesCount?: number;
+  skillOptions?: string[];
   resourceTemplates: ResourceTemplate[];
   subclasses: SrdSubclassTemplate[];
   featuresByLevel?: LevelFeature[];
@@ -31,6 +36,8 @@ const RAW_SRD_CLASSES: readonly SrdClassTemplate[] = [
     primaryAbilities: ['str', 'con'],
     savingThrowProficiencies: ['str', 'con'],
     weaponMasteryCount: 2,
+    skillChoicesCount: 2,
+    skillOptions: ['animal-handling', 'athletics', 'intimidation', 'nature', 'perception', 'survival'],
     resourceTemplates: [
       { id: 'rage', name: 'Rage', max: 2, resetOn: 'long-rest', sourceLabel: 'Barbarian' },
     ],
@@ -48,6 +55,8 @@ const RAW_SRD_CLASSES: readonly SrdClassTemplate[] = [
     primaryAbilities: ['cha', 'dex'],
     savingThrowProficiencies: ['dex', 'cha'],
     spellcastingAbility: 'cha',
+    skillChoicesCount: 3,
+    skillOptions: ALL_SKILL_SLUGS,
     resourceTemplates: [
       {
         id: 'bardic-inspiration',
@@ -71,6 +80,8 @@ const RAW_SRD_CLASSES: readonly SrdClassTemplate[] = [
     primaryAbilities: ['wis', 'con'],
     savingThrowProficiencies: ['wis', 'cha'],
     spellcastingAbility: 'wis',
+    skillChoicesCount: 2,
+    skillOptions: ['history', 'insight', 'medicine', 'persuasion', 'religion'],
     resourceTemplates: [
       {
         id: 'channel-divinity',
@@ -94,6 +105,8 @@ const RAW_SRD_CLASSES: readonly SrdClassTemplate[] = [
     primaryAbilities: ['wis', 'con'],
     savingThrowProficiencies: ['int', 'wis'],
     spellcastingAbility: 'wis',
+    skillChoicesCount: 2,
+    skillOptions: ['arcana', 'animal-handling', 'insight', 'medicine', 'nature', 'perception', 'religion', 'survival'],
     resourceTemplates: [
       {
         id: 'wild-shape',
@@ -117,6 +130,8 @@ const RAW_SRD_CLASSES: readonly SrdClassTemplate[] = [
     primaryAbilities: ['str', 'dex'],
     savingThrowProficiencies: ['str', 'con'],
     weaponMasteryCount: 3,
+    skillChoicesCount: 2,
+    skillOptions: ['acrobatics', 'animal-handling', 'athletics', 'history', 'insight', 'intimidation', 'persuasion', 'perception', 'survival'],
     resourceTemplates: [
       {
         id: 'second-wind',
@@ -146,6 +161,8 @@ const RAW_SRD_CLASSES: readonly SrdClassTemplate[] = [
     hitDie: 8,
     primaryAbilities: ['dex', 'wis'],
     savingThrowProficiencies: ['str', 'dex'],
+    skillChoicesCount: 2,
+    skillOptions: ['acrobatics', 'athletics', 'history', 'insight', 'religion', 'stealth'],
     resourceTemplates: [
       {
         id: 'focus-points',
@@ -170,6 +187,8 @@ const RAW_SRD_CLASSES: readonly SrdClassTemplate[] = [
     savingThrowProficiencies: ['wis', 'cha'],
     spellcastingAbility: 'cha',
     weaponMasteryCount: 2,
+    skillChoicesCount: 2,
+    skillOptions: ['athletics', 'insight', 'intimidation', 'medicine', 'persuasion', 'religion'],
     resourceTemplates: [
       {
         id: 'lay-on-hands',
@@ -201,6 +220,8 @@ const RAW_SRD_CLASSES: readonly SrdClassTemplate[] = [
     savingThrowProficiencies: ['str', 'dex'],
     spellcastingAbility: 'wis',
     weaponMasteryCount: 2,
+    skillChoicesCount: 3,
+    skillOptions: ['animal-handling', 'athletics', 'insight', 'investigation', 'nature', 'perception', 'stealth', 'survival'],
     resourceTemplates: [
       {
         id: 'favored-enemy',
@@ -224,6 +245,8 @@ const RAW_SRD_CLASSES: readonly SrdClassTemplate[] = [
     primaryAbilities: ['dex', 'int'],
     savingThrowProficiencies: ['dex', 'int'],
     weaponMasteryCount: 2,
+    skillChoicesCount: 4,
+    skillOptions: ['acrobatics', 'athletics', 'deception', 'insight', 'intimidation', 'investigation', 'perception', 'persuasion', 'sleight-of-hand', 'stealth'],
     resourceTemplates: [],
     subclasses: [
       { id: 'arcane-trickster', name: 'Arcane Trickster', parentClassId: 'rogue', description: 'Combine Sneak Attack with Illusion and Enchantment spells.' },
@@ -239,6 +262,8 @@ const RAW_SRD_CLASSES: readonly SrdClassTemplate[] = [
     primaryAbilities: ['cha', 'con'],
     savingThrowProficiencies: ['con', 'cha'],
     spellcastingAbility: 'cha',
+    skillChoicesCount: 2,
+    skillOptions: ['arcana', 'deception', 'insight', 'intimidation', 'persuasion', 'religion'],
     resourceTemplates: [
       {
         id: 'sorcery-points',
@@ -269,6 +294,8 @@ const RAW_SRD_CLASSES: readonly SrdClassTemplate[] = [
     primaryAbilities: ['cha', 'con'],
     savingThrowProficiencies: ['wis', 'cha'],
     spellcastingAbility: 'cha',
+    skillChoicesCount: 2,
+    skillOptions: ['arcana', 'deception', 'history', 'intimidation', 'investigation', 'nature', 'religion'],
     resourceTemplates: [
       {
         id: 'magical-cunning',
@@ -292,6 +319,8 @@ const RAW_SRD_CLASSES: readonly SrdClassTemplate[] = [
     primaryAbilities: ['int', 'con'],
     savingThrowProficiencies: ['int', 'wis'],
     spellcastingAbility: 'int',
+    skillChoicesCount: 2,
+    skillOptions: ['arcana', 'history', 'insight', 'investigation', 'medicine', 'nature', 'religion'],
     resourceTemplates: [
       {
         id: 'arcane-recovery',

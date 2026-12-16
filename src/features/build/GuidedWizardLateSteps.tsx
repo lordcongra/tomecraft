@@ -1,99 +1,30 @@
-import { RotateCcw } from 'lucide-react';
-import { Badge, Button, NumberSpinner, StatChip } from '@/components/ui';
+import { AlertTriangle, CheckCircle2 } from 'lucide-react';
+import { AbilityScoreEditor } from '@/features/build/AbilityScoreEditor';
 import { type GrantSource } from '@/features/build/grantResolverUtils';
-import {
-  POINT_BUY_BUDGET,
-  POINT_BUY_COSTS,
-  STANDARD_ARRAY,
-  assignStandardArrayValue,
-  createStandardArrayAbilities,
-  type Level1HpBreakdown,
-} from '@/features/build/guidedWizardUtils';
+import { type Level1HpBreakdown } from '@/features/build/guidedWizardUtils';
 import { WizardGrantButtons, type AbilityMethod } from '@/features/build/GuidedWizardSteps';
-import type { Character } from '@/types';
+import { Badge, StatChip } from '@/components/ui';
+import type { AbilityKey, Character } from '@/types';
 import { ABILITY_KEYS, type ResolvedCharacterStats } from '@/utils/statResolver';
 
 export function WizardAbilityStep(props: {
   character: Character;
   stats: ResolvedCharacterStats;
+  primaryAbilities?: readonly AbilityKey[];
   abilityMethod: AbilityMethod;
-  pointBuySpent: number;
   onMethodChange: (method: AbilityMethod) => void;
   onUpdateCharacter: (next: Character) => void;
 }) {
-  const remaining = POINT_BUY_BUDGET - props.pointBuySpent;
   return (
-    <div className="tc-build__list">
-      <div className="tc-build__row">
-        <div className="tc-build__actions">
-          <Button size="sm" variant={props.abilityMethod === 'standard' ? 'primary' : 'ghost'} onClick={() => props.onMethodChange('standard')}>Standard Array</Button>
-          <Button size="sm" variant={props.abilityMethod === 'point-buy' ? 'primary' : 'ghost'} onClick={() => props.onMethodChange('point-buy')}>27-Point Buy</Button>
-          <Button size="sm" variant={props.abilityMethod === 'manual' ? 'primary' : 'ghost'} onClick={() => props.onMethodChange('manual')}>Manual</Button>
-        </div>
-        {props.abilityMethod === 'standard' && (
-          <Button size="sm" variant="ghost" onClick={() => props.onUpdateCharacter({ ...props.character, baseAbilities: createStandardArrayAbilities() })}>
-            <RotateCcw size={14} aria-hidden="true" />
-            <span>Reset Array</span>
-          </Button>
-        )}
-        {props.abilityMethod === 'point-buy' && (
-          <Badge tone={remaining < 0 ? 'danger' : remaining === 0 ? 'success' : 'primary'}>
-            Points Left: {remaining} / {POINT_BUY_BUDGET}
-          </Badge>
-        )}
-      </div>
-
-      <div className="tc-build__abilities">
-        {ABILITY_KEYS.map((key) => {
-          const baseVal = props.character.baseAbilities[key];
-          const bgBonus = props.character.abilityBonuses[key];
-          const resolved = props.stats.abilities[key];
-          return (
-            <div key={key} className="tc-build__ability-card">
-              <span className="tc-build__label">{key.toUpperCase()}</span>
-              {props.abilityMethod === 'standard' ? (
-                <select
-                  aria-label={`Standard array ${key.toUpperCase()}`}
-                  className="tc-build__select tc-build__select--compact"
-                  style={{ minWidth: 68 }}
-                  value={baseVal}
-                  onChange={(e) =>
-                    props.onUpdateCharacter({
-                      ...props.character,
-                      baseAbilities: assignStandardArrayValue(props.character.baseAbilities, key, Number(e.target.value)),
-                    })
-                  }
-                >
-                  {STANDARD_ARRAY.map((v) => <option key={v} value={v}>{v}</option>)}
-                  {!STANDARD_ARRAY.includes(baseVal) && <option value={baseVal}>{baseVal}</option>}
-                </select>
-              ) : (
-                <NumberSpinner
-                  ariaLabel={`Wizard Base ${key.toUpperCase()}`}
-                  min={props.abilityMethod === 'point-buy' ? 8 : 1}
-                  max={props.abilityMethod === 'point-buy' ? 15 : 30}
-                  value={baseVal}
-                  onChange={(val) => {
-                    if (props.abilityMethod === 'point-buy') {
-                      const delta = (POINT_BUY_COSTS[val] ?? 0) - (POINT_BUY_COSTS[baseVal] ?? 0);
-                      if (delta > 0 && props.pointBuySpent + delta > POINT_BUY_BUDGET) return;
-                    }
-                    props.onUpdateCharacter({
-                      ...props.character,
-                      baseAbilities: { ...props.character.baseAbilities, [key]: val },
-                    });
-                  }}
-                />
-              )}
-              <span className="tc-build__ability-total">
-                {resolved.score} ({resolved.modifier >= 0 ? `+${resolved.modifier}` : resolved.modifier})
-              </span>
-              {bgBonus > 0 && <Badge tone="primary">BG +{bgBonus}</Badge>}
-            </div>
-          );
-        })}
-      </div>
-    </div>
+    <AbilityScoreEditor
+      character={props.character}
+      stats={props.stats}
+      primaryAbilities={props.primaryAbilities}
+      method={props.abilityMethod}
+      onMethodChange={props.onMethodChange}
+      onUpdateCharacter={props.onUpdateCharacter}
+      idPrefix="Wizard"
+    />
   );
 }
 
@@ -106,6 +37,28 @@ export function WizardSummaryStep(props: {
   onConfigureGrant: (sourceKey: string) => void;
 }) {
   const primary = props.character.classes[0];
+  const totalBgAsi = ABILITY_KEYS.reduce((sum, k) => sum + (props.character.abilityBonuses[k] ?? 0), 0);
+  const hasName = props.character.name.trim().length > 0;
+  const hasSpecies = props.character.species.trim().length > 0;
+  const hasBgAndAsi = props.character.background.trim().length > 0 && totalBgAsi === 3;
+  const hasClass = props.character.classes.length > 0;
+  const hasAbilities = ABILITY_KEYS.every(
+    (k) => props.character.baseAbilities[k] >= 3 && props.character.baseAbilities[k] <= 20,
+  );
+  const noPendingChoices = props.pendingGrants.length === 0;
+
+  const readinessItems = [
+    { label: 'Name', ready: hasName },
+    { label: 'Species', ready: hasSpecies },
+    { label: 'Background + ASI', ready: hasBgAndAsi },
+    { label: 'Class', ready: hasClass },
+    { label: 'Ability Scores', ready: hasAbilities },
+    {
+      label: noPendingChoices ? 'No Pending Choices' : `${props.pendingGrants.length} Pending Choices`,
+      ready: noPendingChoices,
+    },
+  ];
+
   return (
     <div className="tc-build__list">
       <div className="tc-build__choice-block">
@@ -131,6 +84,24 @@ export function WizardSummaryStep(props: {
             sublabel={props.stats.abilities[key].modifier >= 0 ? `+${props.stats.abilities[key].modifier}` : `${props.stats.abilities[key].modifier}`}
           />
         ))}
+      </div>
+
+      <div className="tc-build__choice-block">
+        <span className="tc-build__label">Character Readiness</span>
+        <div className="tc-build__pills">
+          {readinessItems.map((item) => (
+            <Badge key={item.label} tone={item.ready ? 'success' : 'warning'}>
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                {item.ready ? (
+                  <CheckCircle2 size={12} aria-hidden="true" />
+                ) : (
+                  <AlertTriangle size={12} aria-hidden="true" />
+                )}
+                <span>{item.label}</span>
+              </span>
+            </Badge>
+          ))}
+        </div>
       </div>
 
       <WizardGrantButtons grants={props.pendingGrants} pendingKeySet={props.pendingKeySet} onConfigureGrant={props.onConfigureGrant} />

@@ -1,10 +1,14 @@
-import { Badge, Button, Card, NumberSpinner } from '@/components/ui';
+import { useState } from 'react';
+import { Badge, Button, Card } from '@/components/ui';
+import { AbilityScoreEditor } from '@/features/build/AbilityScoreEditor';
+import { hasUnappliedBackgroundAsi, type AbilityMethod } from '@/features/build/guidedWizardUtils';
 import type { AbilityKey, Character } from '@/types';
 import { ABILITY_KEYS, type ResolvedCharacterStats } from '@/utils/statResolver';
 
 export interface BuildAbilitiesCardProps {
   character: Character;
   stats: ResolvedCharacterStats;
+  primaryAbilities?: readonly AbilityKey[];
   asiMode: '2-1' | '1-1-1';
   plusTwo: AbilityKey;
   plusOne: AbilityKey;
@@ -21,6 +25,7 @@ export interface BuildAbilitiesCardProps {
 export function BuildAbilitiesCard({
   character,
   stats,
+  primaryAbilities = [],
   asiMode,
   plusTwo,
   plusOne,
@@ -33,32 +38,26 @@ export function BuildAbilitiesCard({
   onTripleAsiChange,
   onApplyBackgroundAsi,
 }: BuildAbilitiesCardProps) {
+  const [abilityMethod, setAbilityMethod] = useState<AbilityMethod>('manual');
+  const unappliedAsi = hasUnappliedBackgroundAsi(
+    character.abilityBonuses,
+    asiMode,
+    plusTwo,
+    plusOne,
+    tripleAsi,
+  );
+
   return (
     <Card title="Base Abilities & 2024 Background ASIs">
-      <div className="tc-build__abilities">
-        {ABILITY_KEYS.map((key) => {
-          const resolved = stats.abilities[key];
-          const bgBonus = character.abilityBonuses[key];
-          return (
-            <div key={key} className="tc-build__ability-card">
-              <span className="tc-build__label">{key.toUpperCase()}</span>
-              <NumberSpinner
-                ariaLabel={`Base ${key.toUpperCase()}`}
-                min={1}
-                max={30}
-                value={character.baseAbilities[key]}
-                onChange={(val) =>
-                  onUpdateCharacter({ ...character, baseAbilities: { ...character.baseAbilities, [key]: val } })
-                }
-              />
-              <span className="tc-build__ability-total">
-                {resolved.score} ({resolved.modifier >= 0 ? `+${resolved.modifier}` : resolved.modifier})
-              </span>
-              {bgBonus > 0 && <Badge tone="primary">BG +{bgBonus}</Badge>}
-            </div>
-          );
-        })}
-      </div>
+      <AbilityScoreEditor
+        character={character}
+        stats={stats}
+        primaryAbilities={primaryAbilities}
+        method={abilityMethod}
+        onMethodChange={setAbilityMethod}
+        onUpdateCharacter={onUpdateCharacter}
+        idPrefix="Freeform"
+      />
 
       <div className="tc-build__row" style={{ marginTop: 12 }}>
         <div className="tc-build__actions">
@@ -114,7 +113,10 @@ export function BuildAbilitiesCard({
             ))
           )}
         </div>
-        <Button size="sm" variant="secondary" onClick={onApplyBackgroundAsi}>Apply Background ASI</Button>
+        <div className="tc-build__actions">
+          {unappliedAsi && <Badge tone="warning">Unapplied changes</Badge>}
+          <Button size="sm" variant="secondary" onClick={onApplyBackgroundAsi}>Apply Background ASI</Button>
+        </div>
       </div>
       {asiError && <p className="tc-build__error">{asiError}</p>}
     </Card>

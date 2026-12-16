@@ -1,5 +1,6 @@
+import { useState } from 'react';
 import { SlidersHorizontal } from 'lucide-react';
-import { Badge, Button } from '@/components/ui';
+import { Badge, Button, DetailsDisclosure } from '@/components/ui';
 import { SRD_WEAPON_MASTERIES } from '@/data';
 import { splitCatalogBySource } from '@/features/build/buildUtils';
 import {
@@ -7,6 +8,10 @@ import {
   formatSkillLabel,
   type GrantSource,
 } from '@/features/build/grantResolverUtils';
+import {
+  hasUnappliedBackgroundAsi,
+  type AbilityMethod,
+} from '@/features/build/guidedWizardUtils';
 import type { AbilityKey, Character } from '@/types';
 import type {
   CatalogBackground,
@@ -15,7 +20,7 @@ import type {
 } from '@/utils/catalogResolver';
 import { ABILITY_KEYS } from '@/utils/statResolver';
 
-export type AbilityMethod = 'standard' | 'point-buy' | 'manual';
+export type { AbilityMethod };
 
 export interface GrantButtonsProps {
   grants: readonly GrantSource[];
@@ -185,7 +190,16 @@ export function WizardBackgroundStep(props: {
             ))
           )}
         </div>
-        <Button size="sm" variant="secondary" onClick={props.onApplyAsi}>Apply Background ASI</Button>
+        <div className="tc-build__actions">
+          {hasUnappliedBackgroundAsi(
+            props.character.abilityBonuses,
+            props.asiMode,
+            props.plusTwo,
+            props.plusOne,
+            props.tripleAsi,
+          ) && <Badge tone="warning">Unapplied changes</Badge>}
+          <Button size="sm" variant="secondary" onClick={props.onApplyAsi}>Apply Background ASI</Button>
+        </div>
       </div>
       {props.asiError && <p className="tc-build__error">{props.asiError}</p>}
       <div className="tc-build__pills">
@@ -202,11 +216,58 @@ export function WizardClassStep(props: {
   character: Character;
   classCatalog: readonly CatalogClass[];
   matchedClass: CatalogClass | null;
+  matchedBackground?: CatalogBackground | null;
   onClassChange: (classId: string) => void;
   onUpdateCharacter: (next: Character) => void;
 }) {
+  const [showAllSkills, setShowAllSkills] = useState(false);
   const grouped = splitCatalogBySource(props.classCatalog);
   const primaryId = props.character.classes[0]?.classId ?? '';
+
+  const bgSkillSet = new Set(props.matchedBackground?.skillProficiencies ?? []);
+  const classSkillOptions = props.matchedClass?.skillOptions;
+  const classSkillSet = classSkillOptions ? new Set(classSkillOptions) : null;
+  const hasFilteredList = classSkillSet !== null && classSkillSet.size < ALL_SKILL_SLUGS.length;
+
+  const visibleSkills = !classSkillSet
+    ? ALL_SKILL_SLUGS
+    : showAllSkills
+      ? [
+          ...ALL_SKILL_SLUGS.filter((slug) => classSkillSet.has(slug)),
+          ...ALL_SKILL_SLUGS.filter((slug) => !classSkillSet.has(slug)),
+        ]
+      : ALL_SKILL_SLUGS.filter((slug) => classSkillSet.has(slug));
+
+  const skillAllowance = props.matchedClass?.skillChoicesCount;
+  const classSelectedCount = props.character.proficientSkills.filter((s) => !bgSkillSet.has(s)).length;
+  const masteryCount = props.matchedClass?.weaponMasteryCount ?? 0;
+
+  const renderMasteryPills = () => (
+    <div className="tc-build__pills">
+      {SRD_WEAPON_MASTERIES.map((m) => {
+        const active = props.character.weaponMasteries.includes(m.id);
+        return (
+          <Button
+            key={m.id}
+            size="sm"
+            variant={active ? 'primary' : 'ghost'}
+            title={m.summary}
+            onClick={() =>
+              props.onUpdateCharacter({
+                ...props.character,
+                weaponMasteries: active
+                  ? props.character.weaponMasteries.filter((x) => x !== m.id)
+                  : [...props.character.weaponMasteries, m.id],
+              })
+            }
+          >
+            {m.name}
+          </Button>
+        );
+      })}
+    </div>
+  );
+
   return (
     <div className="tc-build__list">
       <label className="tc-build__field">
@@ -234,10 +295,35 @@ export function WizardClassStep(props: {
         </div>
       )}
 
-      <span className="tc-build__label">Skill Proficiencies ({props.character.proficientSkills.length} selected)</span>
+      <div className="tc-build__row-top">
+        <div className="tc-build__detail-meta">
+          <span className="tc-build__label">Skill Proficiencies</span>
+          {skillAllowance !== undefined ? (
+            <Badge
+              tone={
+                classSelectedCount === skillAllowance
+                  ? 'success'
+                  : classSelectedCount > skillAllowance
+                    ? 'warning'
+                    : 'neutral'
+              }
+            >
+              Pick {skillAllowance} class skills ({classSelectedCount}/{skillAllowance})
+            </Badge>
+          ) : (
+            <Badge tone="neutral">{props.character.proficientSkills.length} selected</Badge>
+          )}
+        </div>
+        {hasFilteredList && (
+          <Button size="sm" variant="ghost" onClick={() => setShowAllSkills((v) => !v)}>
+            {showAllSkills ? 'Class skills only' : 'Show all skills'}
+          </Button>
+        )}
+      </div>
       <div className="tc-build__pills">
-        {ALL_SKILL_SLUGS.map((slug) => {
+        {visibleSkills.map((slug) => {
           const active = props.character.proficientSkills.includes(slug);
+          const isBgSkill = bgSkillSet.has(slug);
           return (
             <Button
               key={slug}
@@ -252,38 +338,36 @@ export function WizardClassStep(props: {
                 })
               }
             >
-              {formatSkillLabel(slug)}
+              <span>{formatSkillLabel(slug)}</span>
+              {isBgSkill && <Badge tone="neutral">BG</Badge>}
             </Button>
           );
         })}
       </div>
 
-      <span className="tc-build__label">
-        Weapon Masteries {props.matchedClass?.weaponMasteryCount ? `(${props.character.weaponMasteries.length}/${props.matchedClass.weaponMasteryCount})` : ''}
-      </span>
-      <div className="tc-build__pills">
-        {SRD_WEAPON_MASTERIES.map((m) => {
-          const active = props.character.weaponMasteries.includes(m.id);
-          return (
-            <Button
-              key={m.id}
-              size="sm"
-              variant={active ? 'primary' : 'ghost'}
-              title={m.summary}
-              onClick={() =>
-                props.onUpdateCharacter({
-                  ...props.character,
-                  weaponMasteries: active
-                    ? props.character.weaponMasteries.filter((x) => x !== m.id)
-                    : [...props.character.weaponMasteries, m.id],
-                })
+      {masteryCount > 0 ? (
+        <>
+          <div className="tc-build__detail-meta">
+            <span className="tc-build__label">Weapon Masteries</span>
+            <Badge
+              tone={
+                props.character.weaponMasteries.length === masteryCount
+                  ? 'success'
+                  : props.character.weaponMasteries.length > masteryCount
+                    ? 'warning'
+                    : 'neutral'
               }
             >
-              {m.name}
-            </Button>
-          );
-        })}
-      </div>
+              {props.character.weaponMasteries.length} / {masteryCount}
+            </Badge>
+          </div>
+          {renderMasteryPills()}
+        </>
+      ) : (
+        <DetailsDisclosure summary="Weapon Masteries (0 slots for this class)">
+          {renderMasteryPills()}
+        </DetailsDisclosure>
+      )}
     </div>
   );
 }

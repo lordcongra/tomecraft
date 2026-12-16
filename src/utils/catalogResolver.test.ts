@@ -121,6 +121,14 @@ describe('catalogResolver', () => {
     const classes = resolveClassCatalog([customPack]);
     expect(classes.some((c) => c.id === 'wizard' && c.source === 'srd')).toBe(true);
     expect(classes.some((c) => c.id === 'psion' && c.hitDie === 8)).toBe(true);
+    expect(classes.find((c) => c.id === 'rogue')).toMatchObject({
+      skillChoicesCount: 4,
+      skillOptions: expect.arrayContaining(['sleight-of-hand', 'stealth']),
+    });
+    expect(classes.find((c) => c.id === 'wizard')).toMatchObject({
+      skillChoicesCount: 2,
+      skillOptions: expect.arrayContaining(['arcana', 'nature']),
+    });
 
     const wizardSubclasses = resolveSubclassCatalog([customPack], 'wizard');
     expect(wizardSubclasses.some((sub) => sub.id === 'evoker' && sub.source === 'srd')).toBe(true);

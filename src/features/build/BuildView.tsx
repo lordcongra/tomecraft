@@ -67,6 +67,11 @@ export function BuildView() {
   const speciesCatalog = useMemo(() => resolveSpeciesCatalog(packs), [packs]);
   const backgroundCatalog = useMemo(() => resolveBackgroundCatalog(packs), [packs]);
   const classCatalog = useMemo(() => resolveClassCatalog(packs), [packs]);
+  const primaryClassId = character?.classes[0]?.classId;
+  const primaryAbilities = useMemo(
+    () => classCatalog.find((c) => c.id === primaryClassId)?.primaryAbilities ?? [],
+    [classCatalog, primaryClassId],
+  );
   const subclassCatalog = useMemo(() => resolveSubclassCatalog(packs), [packs]);
   const featCatalog = useMemo(() => resolveFeatCatalog(packs), [packs]);
   const spellCatalog = useMemo(() => resolveSpellCatalog(packs), [packs]);
@@ -300,6 +305,7 @@ export function BuildView() {
       <BuildAbilitiesCard
         character={character}
         stats={stats}
+        primaryAbilities={primaryAbilities}
         asiMode={asiMode}
         plusTwo={plusTwo}
         plusOne={plusOne}
