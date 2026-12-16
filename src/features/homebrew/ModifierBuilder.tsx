@@ -1,10 +1,17 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Plus, Sparkles } from 'lucide-react';
 import { Badge, Button, Card, NumberSpinner, StatChip } from '@/components/ui';
+import {
+  DAMAGE_TYPES,
+  SKILL_KEYS,
+  TARGET_OPTION_GROUPS,
+  computePreviewDeltas,
+  formatSkillName,
+} from '@/features/homebrew/modifierBuilderUtils';
 import { useCharacterStore } from '@/store/useCharacterStore';
-import type { Modifier, StackingRule, StatTarget } from '@/types';
+import type { Modifier, StackingRule } from '@/types';
 import { parseModifierRules } from '@/utils/modifierParser';
-import { resolveCharacterStats } from '@/utils/statResolver';
+import { ABILITY_KEYS } from '@/utils/statResolver';
 import '@/features/homebrew/homebrew.css';
 
 export interface ModifierBuilderProps {
@@ -13,27 +20,14 @@ export interface ModifierBuilderProps {
   title?: string;
 }
 
-const TARGET_OPTIONS: ReadonlyArray<{ value: StatTarget; label: string }> = [
-  { value: 'ac', label: 'AC' },
-  { value: 'maxHp', label: 'Max HP' },
-  { value: 'initiative', label: 'Initiative' },
-  { value: 'speed.walk', label: 'Walk Speed' },
-  { value: 'attackBonus', label: 'Attack Bonus' },
-  { value: 'damageBonus', label: 'Damage Bonus' },
-  { value: 'spellSaveDc', label: 'Spell Save DC' },
-  { value: 'spellAttackBonus', label: 'Spell Attack' },
-  { value: 'save.str', label: 'STR Save' },
-  { value: 'save.dex', label: 'DEX Save' },
-  { value: 'save.con', label: 'CON Save' },
-  { value: 'skill.perception', label: 'Perception' },
-  { value: 'skill.stealth', label: 'Stealth' },
-];
-
 const QUICK_TAGS: ReadonlyArray<string> = [
   '+1 ac while armored',
   '+2 damageBonus while raging',
   'advantage initiative',
   'resistance fire',
+  'proficiency perception',
+  'expertise stealth',
+  '+1 all saves',
   '+10 speed.walk',
 ];
 
@@ -53,9 +47,11 @@ export function ModifierBuilder({
 
   const [ruleName, setRuleName] = useState('Arcane Ward');
   const [shorthand, setShorthand] = useState('+1 ac\n+2 initiative');
-  const [tagTarget, setTagTarget] = useState<StatTarget>('ac');
+  const [tagTarget, setTagTarget] = useState<string>('ac');
   const [tagStacking, setTagStacking] = useState<StackingRule>('stack');
   const [tagValue, setTagValue] = useState(1);
+  const [tagDamageType, setTagDamageType] = useState('fire');
+  const [tagGrantTarget, setTagGrantTarget] = useState('perception');
   const [tagCondition, setTagCondition] = useState('');
 
   const parsed = useMemo(
@@ -71,37 +67,36 @@ export function ModifierBuilder({
     onModifiersChange?.(parsed.modifiers);
   }, [onModifiersChange, parsed.modifiers]);
 
-  const previewDeltas = useMemo(() => {
-    if (!activeCharacter) return [];
-    const baseStats = resolveCharacterStats(activeCharacter);
-    const simulatedStats = resolveCharacterStats({
-      ...activeCharacter,
-      customModifiers: [...activeCharacter.customModifiers, ...parsed.modifiers],
-    });
+  const previewDeltas = useMemo(
+    () => (activeCharacter ? computePreviewDeltas(activeCharacter, parsed) : []),
+    [activeCharacter, parsed],
+  );
 
-    const checks: Array<{ label: string; before: number; after: number }> = [
-      { label: 'AC', before: baseStats.ac, after: simulatedStats.ac },
-      { label: 'Max HP', before: baseStats.maxHp, after: simulatedStats.maxHp },
-      { label: 'Initiative', before: baseStats.initiative, after: simulatedStats.initiative },
-      { label: 'Walk Speed', before: baseStats.speed.walk, after: simulatedStats.speed.walk },
-      { label: 'Spell DC', before: baseStats.spellSaveDc, after: simulatedStats.spellSaveDc },
-      { label: 'Spell Atk', before: baseStats.spellAttackBonus, after: simulatedStats.spellAttackBonus },
-    ];
-
-    return checks.filter((item) => item.before !== item.after);
-  }, [activeCharacter, parsed.modifiers]);
+  const isDefenseTarget = tagTarget.startsWith('defense.');
+  const isGrantTarget = tagTarget.startsWith('grant.');
 
   const appendTagClause = () => {
     const condSuffix = tagCondition.trim() ? ` while ${tagCondition.trim()}` : '';
     let clause = '';
-    if (tagStacking === 'advantage' || tagStacking === 'disadvantage') {
-      clause = `${tagStacking} ${tagTarget}${condSuffix}`;
-    } else if (tagStacking === 'override') {
-      clause = `override ${tagTarget} ${tagValue}${condSuffix}`;
+    if (isDefenseTarget) {
+      const kind = tagTarget.slice('defense.'.length);
+      clause = `${kind} ${tagDamageType.trim().toLowerCase() || 'fire'}${condSuffix}`;
+    } else if (isGrantTarget) {
+      const kind = tagTarget.slice('grant.'.length);
+      const grantTarget =
+        kind === 'expertise' && tagGrantTarget.startsWith('save.') ? 'perception' : tagGrantTarget;
+      clause = `${kind} ${grantTarget}${condSuffix}`;
     } else {
-      const val = tagValue;
-      const prefix = tagStacking === 'highest' ? 'highest ' : '';
-      clause = `${prefix}${val >= 0 ? `+${val}` : val} ${tagTarget}${condSuffix}`;
+      const targetExpr = tagTarget === 'all-saves' ? 'all saves' : tagTarget;
+      if (tagStacking === 'advantage' || tagStacking === 'disadvantage') {
+        clause = `${tagStacking} ${targetExpr}${condSuffix}`;
+      } else if (tagStacking === 'override') {
+        clause = `override ${targetExpr} ${tagValue}${condSuffix}`;
+      } else {
+        const val = tagValue;
+        const prefix = tagStacking === 'highest' ? 'highest ' : '';
+        clause = `${prefix}${val >= 0 ? `+${val}` : val} ${targetExpr}${condSuffix}`;
+      }
     }
     setShorthand((prev) => (prev.trim() ? `${prev.trim()}\n${clause}` : clause));
   };
@@ -135,35 +130,86 @@ export function ModifierBuilder({
             className="tc-homebrew__select"
             style={{ width: 'auto', flex: 1 }}
             value={tagTarget}
-            onChange={(e) => setTagTarget(e.target.value as StatTarget)}
+            onChange={(e) => setTagTarget(e.target.value)}
           >
-            {TARGET_OPTIONS.map((opt) => (
-              <option key={opt.value} value={opt.value}>
-                {opt.label}
-              </option>
+            {TARGET_OPTION_GROUPS.map((group) => (
+              <optgroup key={group.label} label={group.label}>
+                {group.options.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </option>
+                ))}
+              </optgroup>
             ))}
           </select>
-          <select
-            aria-label="Modifier stacking"
-            className="tc-homebrew__select"
-            style={{ width: 'auto' }}
-            value={tagStacking}
-            onChange={(e) => setTagStacking(e.target.value as StackingRule)}
-          >
-            <option value="stack">Stack</option>
-            <option value="highest">Highest</option>
-            <option value="override">Override</option>
-            <option value="advantage">Advantage</option>
-            <option value="disadvantage">Disadvantage</option>
-          </select>
-          {tagStacking !== 'advantage' && tagStacking !== 'disadvantage' && (
-            <NumberSpinner
-              ariaLabel="Modifier value"
-              min={-99}
-              max={99}
-              value={tagValue}
-              onChange={setTagValue}
-            />
+          {isDefenseTarget ? (
+            <select
+              aria-label="Damage type"
+              className="tc-homebrew__select"
+              style={{ width: 'auto' }}
+              value={tagDamageType}
+              onChange={(e) => setTagDamageType(e.target.value)}
+            >
+              {DAMAGE_TYPES.map((dmg) => (
+                <option key={dmg} value={dmg}>
+                  {dmg}
+                </option>
+              ))}
+            </select>
+          ) : isGrantTarget ? (
+            <select
+              aria-label="Proficiency target"
+              className="tc-homebrew__select"
+              style={{ width: 'auto' }}
+              value={
+                tagTarget === 'grant.expertise' && tagGrantTarget.startsWith('save.')
+                  ? 'perception'
+                  : tagGrantTarget
+              }
+              onChange={(e) => setTagGrantTarget(e.target.value)}
+            >
+              <optgroup label="Skills">
+                {SKILL_KEYS.map((skill) => (
+                  <option key={skill} value={skill}>
+                    {formatSkillName(skill)}
+                  </option>
+                ))}
+              </optgroup>
+              {tagTarget === 'grant.proficiency' && (
+                <optgroup label="Saving Throws">
+                  {ABILITY_KEYS.map((key) => (
+                    <option key={key} value={`save.${key}`}>
+                      {key.toUpperCase()} Save
+                    </option>
+                  ))}
+                </optgroup>
+              )}
+            </select>
+          ) : (
+            <>
+              <select
+                aria-label="Modifier stacking"
+                className="tc-homebrew__select"
+                style={{ width: 'auto' }}
+                value={tagStacking}
+                onChange={(e) => setTagStacking(e.target.value as StackingRule)}
+              >
+                <option value="stack">Stack</option>
+                <option value="highest">Highest</option>
+                <option value="override">Override</option>
+                <option value="advantage">Advantage</option>
+                <option value="disadvantage">Disadvantage</option>
+              </select>
+              {tagStacking !== 'advantage' && tagStacking !== 'disadvantage' && (
+                <NumberSpinner
+                  ariaLabel="Modifier value"
+                  min={-99}
+                  max={99}
+                  value={tagValue}
+                  onChange={setTagValue}
+                />
+              )}
+            </>
           )}
           <input
             aria-label="Optional condition"
@@ -221,10 +267,10 @@ export function ModifierBuilder({
             <div className="tc-homebrew__pills">
               {previewDeltas.map((delta) => (
                 <StatChip
-                  key={delta.label}
+                  key={delta.key}
                   label={delta.label}
-                  value={`${delta.before} → ${delta.after}`}
-                  sublabel={delta.after > delta.before ? `+${delta.after - delta.before}` : `${delta.after - delta.before}`}
+                  value={delta.value}
+                  sublabel={delta.sublabel}
                 />
               ))}
             </div>

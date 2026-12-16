@@ -1,8 +1,8 @@
 import { Button, NumberSpinner } from '@/components/ui';
 import { SRD_WEAPON_MASTERIES } from '@/data';
-import type { ItemKind, Spell, WeaponMastery } from '@/types';
+import type { ItemKind, Spell, StandardSpellSchool, WeaponMastery } from '@/types';
 
-const SPELL_SCHOOLS: ReadonlyArray<Spell['school']> = [
+const SPELL_SCHOOLS: ReadonlyArray<StandardSpellSchool> = [
   'abjuration',
   'conjuration',
   'divination',
@@ -48,6 +48,8 @@ interface SpellAuthorFieldsProps {
 }
 
 export function SpellAuthorFields({ draft, onChange }: SpellAuthorFieldsProps) {
+  const isCustomSchool = !SPELL_SCHOOLS.includes(draft.school as StandardSpellSchool);
+
   return (
     <div className="tc-homebrew__stack">
       <div className="tc-homebrew__field-grid">
@@ -73,15 +75,31 @@ export function SpellAuthorFields({ draft, onChange }: SpellAuthorFieldsProps) {
           <select
             aria-label="Workshop spell school"
             className="tc-homebrew__select"
-            value={draft.school}
-            onChange={(e) => onChange({ ...draft, school: e.target.value as Spell['school'] })}
+            value={isCustomSchool ? 'custom' : draft.school}
+            onChange={(e) => {
+              const next = e.target.value;
+              onChange({
+                ...draft,
+                school: next === 'custom' ? '' : (next as StandardSpellSchool),
+              });
+            }}
           >
             {SPELL_SCHOOLS.map((school) => (
               <option key={school} value={school}>
                 {school}
               </option>
             ))}
+            <option value="custom">Custom...</option>
           </select>
+          {isCustomSchool && (
+            <input
+              aria-label="Custom spell school"
+              placeholder="e.g. dunamancy"
+              className="tc-homebrew__input"
+              value={draft.school}
+              onChange={(e) => onChange({ ...draft, school: e.target.value })}
+            />
+          )}
         </label>
         <label className="tc-homebrew__stack" style={{ gap: 4 }}>
           <span className="tc-homebrew__label">Casting Time</span>

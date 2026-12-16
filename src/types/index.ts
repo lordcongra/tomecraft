@@ -24,7 +24,7 @@ export type {
 
 export type { Item, ItemKind } from '@/types/equipment';
 
-export type { Spell } from '@/types/spells';
+export type { Spell, StandardSpellSchool } from '@/types/spells';
 
 export type {
   Character,

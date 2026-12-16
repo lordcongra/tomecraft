@@ -96,4 +96,22 @@ describe('resolveCharacterStats', () => {
     expect(stats.ac).toBe(13); // 10 + 2 DEX + 1 Cloak
     expect(stats.breakdowns.ac.parts.find((p) => p.sourceId === 'ring-unequipped')?.applied).toBe(false);
   });
+
+  it('resolves ability score, skill, speed, and advantage custom modifiers across all 5e targets', () => {
+    const stats = resolveCharacterStats(
+      makeCharacter({
+        customModifiers: [
+          { id: 'm-dex', sourceId: 'hb', sourceLabel: 'Grace', target: 'ability.dex', value: 2, stacking: 'stack' },
+          { id: 'm-stealth', sourceId: 'hb', sourceLabel: 'Shadow', target: 'skill.stealth', value: 3, stacking: 'stack' },
+          { id: 'm-fly', sourceId: 'hb', sourceLabel: 'Wings', target: 'speed.fly', value: 30, stacking: 'stack' },
+          { id: 'm-adv', sourceId: 'hb', sourceLabel: 'Alert', target: 'initiative', value: 0, stacking: 'advantage' },
+        ],
+      }),
+    );
+
+    expect(stats.abilities.dex).toEqual({ score: 17, modifier: 3 });
+    expect(stats.skills.stealth).toBe(6); // +3 DEX + 3 Shadow
+    expect(stats.speed.fly).toBe(30);
+    expect(stats.advantageStates.initiative).toBe('advantage');
+  });
 });

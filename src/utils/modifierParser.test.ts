@@ -50,4 +50,40 @@ describe('parseModifierRules', () => {
     });
     expect(result.unrecognized).toEqual(['gibberish rule']);
   });
+
+  it('parses proficiency, expertise, and all saves clauses', () => {
+    const result = parseModifierRules(
+      [
+        'proficiency perception',
+        'proficiency save.con',
+        'expertise sleight of hand',
+        '+1 all saves',
+        'advantage all saves while concentrating',
+      ].join('\n'),
+      { sourceId: 'paladin', sourceLabel: 'Aura' },
+    );
+
+    expect(result.unrecognized).toEqual([]);
+    expect(result.proficiencies).toEqual([
+      { kind: 'proficiency', target: 'skill.perception' },
+      { kind: 'proficiency', target: 'save.con' },
+      { kind: 'expertise', target: 'skill.sleight-of-hand' },
+    ]);
+    expect(result.modifiers).toHaveLength(12);
+    expect(result.modifiers.slice(0, 6).map((m) => m.target)).toEqual([
+      'save.str',
+      'save.dex',
+      'save.con',
+      'save.int',
+      'save.wis',
+      'save.cha',
+    ]);
+    expect(result.summary).toEqual([
+      'Proficiency in perception',
+      'Proficiency in CON Save',
+      'Expertise in sleight of hand',
+      '+1 to All Saves',
+      'Advantage on All Saves while concentrating',
+    ]);
+  });
 });

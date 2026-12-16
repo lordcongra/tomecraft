@@ -6,9 +6,15 @@ export interface DamageTrait {
   damageType: string;
 }
 
+export interface ProficiencyGrant {
+  kind: 'proficiency' | 'expertise';
+  target: StatTarget;
+}
+
 export interface ParsedModifierResult {
   modifiers: Modifier[];
   damageTraits: DamageTrait[];
+  proficiencies: ProficiencyGrant[];
   summary: string[];
   unrecognized: string[];
 }
@@ -77,6 +83,18 @@ function resolveTarget(raw: string): StatTarget | null {
   return null;
 }
 
+function resolveTargets(raw: string): { targets: StatTarget[]; groupLabel?: string } | null {
+  const cleaned = raw.trim().toLowerCase();
+  if (cleaned === 'all saves' || cleaned === 'saves') {
+    return {
+      targets: ABILITY_KEYS.map((k) => `save.${k}` as StatTarget),
+      groupLabel: 'All Saves',
+    };
+  }
+  const single = resolveTarget(raw);
+  return single ? { targets: [single] } : null;
+}
+
 function parseConditionClause(clause: string | undefined): ConditionPredicate | undefined {
   if (!clause) {
     return undefined;
@@ -117,6 +135,11 @@ function formatTargetLabel(target: StatTarget): string {
   if (target === 'ac') return 'AC';
   if (target === 'maxHp') return 'Max HP';
   if (target === 'initiative') return 'Initiative';
+  if (target === 'proficiencyBonus') return 'Proficiency Bonus';
+  if (target === 'spellSaveDc') return 'Spell Save DC';
+  if (target === 'spellAttackBonus') return 'Spell Attack';
+  if (target === 'attackBonus') return 'Attack Bonus';
+  if (target === 'damageBonus') return 'Damage Bonus';
   if (target === 'speed.walk') return 'Walk Speed';
   if (target.startsWith('speed.')) return `${target.slice(6).toUpperCase()} Speed`;
   if (target.startsWith('save.')) return `${target.slice(5).toUpperCase()} Save`;
@@ -171,6 +194,7 @@ export function parseModifierRules(
 
   const modifiers: Modifier[] = [];
   const damageTraits: DamageTrait[] = [];
+  const proficiencies: ProficiencyGrant[] = [];
   const summary: string[] = [];
   const unrecognized: string[] = [];
 
@@ -194,41 +218,64 @@ export function parseModifierRules(
       return;
     }
 
+    const profMatch = /^(proficiency|expertise)\s+(.+)$/i.exec(main);
+    if (profMatch) {
+      const kind = profMatch[1].toLowerCase() as ProficiencyGrant['kind'];
+      const target = resolveTarget(profMatch[2]);
+      const isValidTarget =
+        target !== null &&
+        (kind === 'expertise'
+          ? target.startsWith('skill.')
+          : target.startsWith('skill.') || target.startsWith('save.'));
+      if (isValidTarget && target) {
+        proficiencies.push({ kind, target });
+        const titleKind = kind === 'expertise' ? 'Expertise' : 'Proficiency';
+        summary.push(`${titleKind} in ${formatTargetLabel(target)}${condSummary}`);
+        return;
+      }
+    }
+
     const advMatch = /^(advantage|disadvantage)\s+(.+)$/i.exec(main);
     if (advMatch) {
       const stacking = advMatch[1].toLowerCase() as 'advantage' | 'disadvantage';
-      const target = resolveTarget(advMatch[2]);
-      if (target) {
-        modifiers.push({
-          id: `${sourceId}-mod-${index}`,
-          sourceId,
-          sourceLabel,
-          target,
-          value: 0,
-          stacking,
-          condition,
+      const resolved = resolveTargets(advMatch[2]);
+      if (resolved) {
+        resolved.targets.forEach((target, subIdx) => {
+          modifiers.push({
+            id: `${sourceId}-mod-${index}-${subIdx}`,
+            sourceId,
+            sourceLabel,
+            target,
+            value: 0,
+            stacking,
+            condition,
+          });
         });
         const label = stacking === 'advantage' ? 'Advantage' : 'Disadvantage';
-        summary.push(`${label} on ${formatTargetLabel(target)}${condSummary}`);
+        const targetLabel = resolved.groupLabel ?? formatTargetLabel(resolved.targets[0]);
+        summary.push(`${label} on ${targetLabel}${condSummary}`);
         return;
       }
     }
 
     const overrideMatch = /^(?:override|set)\s+(.+?)\s+(-?\d+)$/i.exec(main);
     if (overrideMatch) {
-      const target = resolveTarget(overrideMatch[1]);
+      const resolved = resolveTargets(overrideMatch[1]);
       const value = Number.parseInt(overrideMatch[2], 10);
-      if (target && !Number.isNaN(value)) {
-        modifiers.push({
-          id: `${sourceId}-mod-${index}`,
-          sourceId,
-          sourceLabel,
-          target,
-          value,
-          stacking: 'override',
-          condition,
+      if (resolved && !Number.isNaN(value)) {
+        resolved.targets.forEach((target, subIdx) => {
+          modifiers.push({
+            id: `${sourceId}-mod-${index}-${subIdx}`,
+            sourceId,
+            sourceLabel,
+            target,
+            value,
+            stacking: 'override',
+            condition,
+          });
         });
-        summary.push(`Override ${formatTargetLabel(target)} to ${value}${condSummary}`);
+        const targetLabel = resolved.groupLabel ?? formatTargetLabel(resolved.targets[0]);
+        summary.push(`Override ${targetLabel} to ${value}${condSummary}`);
         return;
       }
     }
@@ -237,20 +284,23 @@ export function parseModifierRules(
     if (bonusMatch) {
       const stacking: StackingRule = bonusMatch[1] ? 'highest' : 'stack';
       const value = Number.parseInt(bonusMatch[2], 10);
-      const target = resolveTarget(bonusMatch[3]);
-      if (target && !Number.isNaN(value)) {
-        modifiers.push({
-          id: `${sourceId}-mod-${index}`,
-          sourceId,
-          sourceLabel,
-          target,
-          value,
-          stacking,
-          condition,
+      const resolved = resolveTargets(bonusMatch[3]);
+      if (resolved && !Number.isNaN(value)) {
+        resolved.targets.forEach((target, subIdx) => {
+          modifiers.push({
+            id: `${sourceId}-mod-${index}-${subIdx}`,
+            sourceId,
+            sourceLabel,
+            target,
+            value,
+            stacking,
+            condition,
+          });
         });
         const signed = value >= 0 ? `+${value}` : `${value}`;
         const tag = stacking === 'highest' ? ' (non-stacking)' : '';
-        summary.push(`${signed} to ${formatTargetLabel(target)}${tag}${condSummary}`);
+        const targetLabel = resolved.groupLabel ?? formatTargetLabel(resolved.targets[0]);
+        summary.push(`${signed} to ${targetLabel}${tag}${condSummary}`);
         return;
       }
     }
@@ -258,5 +308,5 @@ export function parseModifierRules(
     unrecognized.push(clause);
   });
 
-  return { modifiers, damageTraits, summary, unrecognized };
+  return { modifiers, damageTraits, proficiencies, summary, unrecognized };
 }

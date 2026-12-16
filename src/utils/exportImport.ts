@@ -145,16 +145,7 @@ export const SpellSchema = z.object({
     z.literal(8),
     z.literal(9),
   ]),
-  school: z.enum([
-    'abjuration',
-    'conjuration',
-    'divination',
-    'enchantment',
-    'evocation',
-    'illusion',
-    'necromancy',
-    'transmutation',
-  ]),
+  school: z.string().min(1),
   castingTime: ActionEconomySchema,
   range: z.string(),
   components: z.object({
