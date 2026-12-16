@@ -77,34 +77,6 @@
   gap: 6px;
 }
 
-.tc-vitals__input {
-  width: 76px;
-  padding: 5px 8px;
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--border-subtle);
-  background-color: var(--row-even);
-  color: var(--text-main);
-  font-family: var(--font-mono);
-  font-size: 0.875rem;
-}
-
-.tc-vitals__stepper {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 4px 8px;
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--border-subtle);
-  background-color: var(--row-even);
-}
-
-.tc-vitals__stepper-val {
-  font-family: var(--font-mono);
-  font-weight: 700;
-  min-width: 24px;
-  text-align: center;
-}
-
 .tc-vitals__conditions {
   display: flex;
   flex-wrap: wrap;

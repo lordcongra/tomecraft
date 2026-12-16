@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState, type ChangeEvent } from 'react';
 import { Flame, Minus, Plus, Sparkles, Trash2, Upload } from 'lucide-react';
-import { Badge, Button, Card, MediaImage, StatChip } from '@/components/ui';
+import { Badge, Button, Card, MediaImage, NumberSpinner, StatChip } from '@/components/ui';
 import { SRD_SPELLS } from '@/data';
 import { useCharacterStore } from '@/store/useCharacterStore';
 import type { Spell, SpellSlotPool } from '@/types';
@@ -49,7 +49,7 @@ export function SpellsView() {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const [slotLevel, setSlotLevel] = useState<SpellSlotPool['level']>(1);
-  const [slotMax, setSlotMax] = useState('2');
+  const [slotMax, setSlotMax] = useState(2);
   const [slotIsPact, setSlotIsPact] = useState(false);
 
   const [srdSpellId, setSrdSpellId] = useState(SRD_SPELLS[0]?.id ?? '');
@@ -70,7 +70,7 @@ export function SpellsView() {
   }
 
   const handleUpsertSlotPool = () => {
-    const max = Math.max(1, Number.parseInt(slotMax, 10) || 1);
+    const max = Math.max(1, slotMax);
     const nextPool: SpellSlotPool = { level: slotLevel, current: max, max, resetOn: slotIsPact ? 'short-rest' : 'long-rest', isPactMagic: slotIsPact || undefined };
     const exists = character.spellSlots.some((s) => s.level === slotLevel && Boolean(s.isPactMagic) === slotIsPact);
     const spellSlots = exists
@@ -176,7 +176,7 @@ export function SpellsView() {
             <select aria-label="Spell slot level" className="tc-spells__select" style={{ width: 'auto' }} value={slotLevel} onChange={(e) => setSlotLevel(Number.parseInt(e.target.value, 10) as SpellSlotPool['level'])}>
               {SPELL_LEVELS.map((lvl) => <option key={lvl} value={lvl}>Level {lvl}</option>)}
             </select>
-            <input aria-label="Max spell slots" type="number" min={1} max={9} className="tc-spells__input" style={{ width: 80 }} value={slotMax} onChange={(e) => setSlotMax(e.target.value)} />
+            <NumberSpinner ariaLabel="Max spell slots" min={1} max={9} value={slotMax} onChange={setSlotMax} />
             <Button size="sm" variant={slotIsPact ? 'primary' : 'ghost'} onClick={() => setSlotIsPact((p) => !p)}>
               {slotIsPact ? 'Pact Slot (Short Rest)' : 'Standard Slot (Long Rest)'}
             </Button>

@@ -225,3 +225,75 @@
   color: var(--text-muted);
   border: 1px dashed var(--border-subtle);
 }
+
+/* NumberSpinner */
+.number-spinner {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-subtle);
+  background-color: var(--row-odd);
+}
+
+.number-spinner--compact {
+  gap: 1px;
+  padding: 1px 2px;
+}
+
+.number-spinner__button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: none;
+  border-radius: 2px;
+  background-color: transparent;
+  color: var(--text-main);
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease, opacity 0.15s ease;
+}
+
+.number-spinner--compact .number-spinner__button {
+  width: 18px;
+  height: 18px;
+}
+
+.number-spinner__button:hover:not(:disabled) {
+  background-color: color-mix(in srgb, var(--primary) 20%, transparent);
+  color: var(--primary);
+}
+
+.number-spinner__button:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.number-spinner__input {
+  border: none;
+  outline: none;
+  padding: 2px 4px;
+  font-family: var(--font-mono);
+  font-size: 0.875rem;
+  font-weight: 600;
+  text-align: center;
+}
+
+.number-spinner--compact .number-spinner__input {
+  padding: 1px 2px;
+  font-size: 0.8125rem;
+}
+
+.no-spinners {
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+
+.no-spinners::-webkit-inner-spin-button,
+.no-spinners::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}

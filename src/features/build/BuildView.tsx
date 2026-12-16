@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState, type ChangeEvent } from 'react';
 import { Plus, Trash2, Upload, UserPlus, X } from 'lucide-react';
-import { Badge, Button, Card, MediaImage, StatChip } from '@/components/ui';
+import { Badge, Button, Card, MediaImage, NumberSpinner, StatChip } from '@/components/ui';
 import { createClassResourcePools, SRD_CLASSES, SRD_CLASS_MAP, SRD_WEAPON_MASTERIES } from '@/data';
 import { useCharacterStore } from '@/store/useCharacterStore';
 import type { AbilityKey, Character, ClassLevel, FeatCategory } from '@/types';
@@ -210,19 +210,17 @@ export function BuildView() {
               <span className="tc-build__label">Background</span>
               <input className="tc-build__input" value={character.background} onChange={(e) => upsertCharacter({ ...character, background: e.target.value })} />
             </label>
-            <label className="tc-build__field">
+            <div className="tc-build__field">
               <span className="tc-build__label">Base Max HP</span>
-              <input
-                type="number"
+              <NumberSpinner
                 min={1}
-                className="tc-build__input"
                 value={character.hp.max}
-                onChange={(e) => {
-                  const max = Math.max(1, Number.parseInt(e.target.value, 10) || 1);
+                ariaLabel="Base Max HP"
+                onChange={(max) => {
                   upsertCharacter({ ...character, hp: { ...character.hp, max, current: Math.min(character.hp.current, max) } });
                 }}
               />
-            </label>
+            </div>
           </div>
         </Card>
 
@@ -236,7 +234,14 @@ export function BuildView() {
                 </div>
                 <div className="tc-build__actions">
                   <input aria-label={`${cls.className} subclass`} placeholder="Subclass" className="tc-build__input" style={{ width: 120 }} value={cls.subclassName ?? ''} onChange={(e) => handleUpdateClass(cls.classId, { subclassName: e.target.value || undefined })} />
-                  <input aria-label={`${cls.className} level`} type="number" min={1} max={20} className="tc-build__input" style={{ width: 64 }} value={cls.level} onChange={(e) => handleUpdateClass(cls.classId, { level: Math.min(20, Math.max(1, Number.parseInt(e.target.value, 10) || 1)) })} />
+                  <NumberSpinner
+                    ariaLabel={`${cls.className} level`}
+                    min={1}
+                    max={20}
+                    compact
+                    value={cls.level}
+                    onChange={(level) => handleUpdateClass(cls.classId, { level })}
+                  />
                   {character.classes.length > 1 && (
                     <Button size="sm" variant="danger" onClick={() => upsertCharacter({ ...character, classes: character.classes.filter((c) => c.classId !== cls.classId) })} aria-label={`Remove ${cls.className}`}>
                       <Trash2 size={14} aria-hidden="true" />
@@ -263,14 +268,12 @@ export function BuildView() {
             return (
               <div key={key} className="tc-build__ability-card">
                 <span className="tc-build__label">{key.toUpperCase()}</span>
-                <input
-                  aria-label={`Base ${key.toUpperCase()}`}
-                  type="number"
+                <NumberSpinner
+                  ariaLabel={`Base ${key.toUpperCase()}`}
                   min={1}
                   max={30}
-                  className="tc-build__input"
                   value={character.baseAbilities[key]}
-                  onChange={(e) => upsertCharacter({ ...character, baseAbilities: { ...character.baseAbilities, [key]: Math.min(30, Math.max(1, Number.parseInt(e.target.value, 10) || 10)) } })}
+                  onChange={(val) => upsertCharacter({ ...character, baseAbilities: { ...character.baseAbilities, [key]: val } })}
                 />
                 <span className="tc-build__ability-total">{resolved.score} ({resolved.modifier >= 0 ? `+${resolved.modifier}` : resolved.modifier})</span>
                 {bgBonus > 0 && <Badge tone="primary">BG +{bgBonus}</Badge>}

@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState, type ChangeEvent } from 'react';
 import { Backpack, Plus, Shield, Sparkles, Trash2, Upload } from 'lucide-react';
-import { Badge, Button, Card, MediaImage, StatChip } from '@/components/ui';
+import { Badge, Button, Card, MediaImage, NumberSpinner, StatChip } from '@/components/ui';
 import { SRD_EQUIPMENT, SRD_WEAPON_MASTERIES } from '@/data';
 import { useCharacterStore } from '@/store/useCharacterStore';
 import type { Item, ItemKind, WeaponMastery } from '@/types';
@@ -52,8 +52,8 @@ export function InventoryView() {
   const [srdItemId, setSrdItemId] = useState(SRD_EQUIPMENT[0]?.id ?? '');
   const [itemName, setItemName] = useState('');
   const [itemKind, setItemKind] = useState<ItemKind>('wondrous');
-  const [itemWeight, setItemWeight] = useState('1');
-  const [itemAc, setItemAc] = useState('');
+  const [itemWeight, setItemWeight] = useState(1);
+  const [itemAc, setItemAc] = useState(0);
   const [itemDamage, setItemDamage] = useState('');
   const [itemMastery, setItemMastery] = useState<WeaponMastery | ''>('');
   const [itemAttune, setItemAttune] = useState(false);
@@ -88,25 +88,24 @@ export function InventoryView() {
     const parsed = itemModifiers.trim()
       ? parseModifierRules(itemModifiers, { sourceId: id, sourceLabel: name })
       : { modifiers: [] };
-    const acBase = Number.parseInt(itemAc, 10);
     const newItem: Item = {
       id,
       name,
       kind: itemKind,
       quantity: 1,
-      weightLb: Math.max(0, Number.parseFloat(itemWeight) || 0),
+      weightLb: Math.max(0, itemWeight),
       equipped: false,
       requiresAttunement: itemAttune,
       attuned: false,
       weaponMastery: itemKind === 'weapon' && itemMastery ? itemMastery : undefined,
       damageDice: itemKind === 'weapon' && itemDamage.trim() ? itemDamage.trim() : undefined,
-      armorClassBase: (itemKind === 'armor' || itemKind === 'shield') && !Number.isNaN(acBase) ? acBase : undefined,
+      armorClassBase: (itemKind === 'armor' || itemKind === 'shield') && itemAc > 0 ? itemAc : undefined,
       modifiers: parsed.modifiers,
       notes: itemNotes.trim() || undefined,
     };
     upsertCharacter({ ...character, inventory: [...character.inventory, newItem] });
     setItemName('');
-    setItemAc('');
+    setItemAc(0);
     setItemDamage('');
     setItemModifiers('');
     setItemNotes('');
@@ -283,24 +282,20 @@ export function InventoryView() {
                   </option>
                 ))}
               </select>
-              <input
-                aria-label="Item weight"
-                type="number"
+              <NumberSpinner
+                ariaLabel="Item weight"
                 min={0}
-                step="0.5"
-                placeholder="Weight (lb)"
-                className="tc-inventory__input"
+                step={0.5}
                 value={itemWeight}
-                onChange={(e) => setItemWeight(e.target.value)}
+                onChange={setItemWeight}
               />
               {(itemKind === 'armor' || itemKind === 'shield') && (
-                <input
-                  aria-label="Armor class base"
-                  type="number"
-                  placeholder="AC Base"
-                  className="tc-inventory__input"
+                <NumberSpinner
+                  ariaLabel="Armor class base"
+                  min={0}
+                  max={99}
                   value={itemAc}
-                  onChange={(e) => setItemAc(e.target.value)}
+                  onChange={setItemAc}
                 />
               )}
               {itemKind === 'weapon' && (
@@ -357,25 +352,24 @@ export function InventoryView() {
         <Card title="Currency">
           <div className="tc-inventory__currency">
             {(['pp', 'gp', 'ep', 'sp', 'cp'] as const).map((coin) => (
-              <label key={coin} className="tc-inventory__stack" style={{ gap: 4 }}>
+              <div key={coin} className="tc-inventory__stack" style={{ gap: 4 }}>
                 <span className="tc-inventory__label">{coin.toUpperCase()}</span>
-                <input
-                  aria-label={`${coin.toUpperCase()} amount`}
-                  type="number"
+                <NumberSpinner
+                  ariaLabel={`${coin.toUpperCase()} amount`}
                   min={0}
-                  className="tc-inventory__input"
+                  max={999999}
                   value={character.currency[coin]}
-                  onChange={(e) =>
+                  onChange={(val) =>
                     upsertCharacter({
                       ...character,
                       currency: {
                         ...character.currency,
-                        [coin]: Math.max(0, Number.parseInt(e.target.value, 10) || 0),
+                        [coin]: val,
                       },
                     })
                   }
                 />
-              </label>
+              </div>
             ))}
           </div>
         </Card>

@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Plus, Sparkles } from 'lucide-react';
-import { Badge, Button, Card, StatChip } from '@/components/ui';
+import { Badge, Button, Card, NumberSpinner, StatChip } from '@/components/ui';
 import { useCharacterStore } from '@/store/useCharacterStore';
 import type { Modifier, StackingRule, StatTarget } from '@/types';
 import { parseModifierRules } from '@/utils/modifierParser';
@@ -49,7 +49,7 @@ export function ModifierBuilder({ onAddToPack }: ModifierBuilderProps) {
   const [shorthand, setShorthand] = useState('+1 ac\n+2 initiative');
   const [tagTarget, setTagTarget] = useState<StatTarget>('ac');
   const [tagStacking, setTagStacking] = useState<StackingRule>('stack');
-  const [tagValue, setTagValue] = useState('1');
+  const [tagValue, setTagValue] = useState(1);
   const [tagCondition, setTagCondition] = useState('');
 
   const parsed = useMemo(
@@ -87,9 +87,9 @@ export function ModifierBuilder({ onAddToPack }: ModifierBuilderProps) {
     if (tagStacking === 'advantage' || tagStacking === 'disadvantage') {
       clause = `${tagStacking} ${tagTarget}${condSuffix}`;
     } else if (tagStacking === 'override') {
-      clause = `override ${tagTarget} ${Number.parseInt(tagValue, 10) || 0}${condSuffix}`;
+      clause = `override ${tagTarget} ${tagValue}${condSuffix}`;
     } else {
-      const val = Number.parseInt(tagValue, 10) || 0;
+      const val = tagValue;
       const prefix = tagStacking === 'highest' ? 'highest ' : '';
       clause = `${prefix}${val >= 0 ? `+${val}` : val} ${tagTarget}${condSuffix}`;
     }
@@ -147,13 +147,12 @@ export function ModifierBuilder({ onAddToPack }: ModifierBuilderProps) {
             <option value="disadvantage">Disadvantage</option>
           </select>
           {tagStacking !== 'advantage' && tagStacking !== 'disadvantage' && (
-            <input
-              aria-label="Modifier value"
-              type="number"
-              className="tc-homebrew__input"
-              style={{ width: 72 }}
+            <NumberSpinner
+              ariaLabel="Modifier value"
+              min={-99}
+              max={99}
               value={tagValue}
-              onChange={(e) => setTagValue(e.target.value)}
+              onChange={setTagValue}
             />
           )}
           <input

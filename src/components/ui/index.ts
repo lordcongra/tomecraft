@@ -15,3 +15,6 @@ export type { StatChipProps } from '@/components/ui/StatChip';
 
 export { MediaImage } from '@/components/ui/MediaImage';
 export type { MediaImageProps } from '@/components/ui/MediaImage';
+
+export { NumberSpinner } from '@/components/ui/NumberSpinner';
+export type { NumberSpinnerProps } from '@/components/ui/NumberSpinner';

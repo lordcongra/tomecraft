@@ -2,14 +2,12 @@ import { useState } from 'react';
 import {
   Campfire,
   Heart,
-  Minus,
   Moon,
-  Plus,
   Shield,
   Sparkles,
   Sun,
 } from 'lucide-react';
-import { Badge, Button, Card } from '@/components/ui';
+import { Badge, Button, Card, NumberSpinner } from '@/components/ui';
 import { SRD_CONDITIONS } from '@/data/srdConditions';
 import { useCharacterStore } from '@/store/useCharacterStore';
 import type { ExhaustionLevel } from '@/types';
@@ -41,12 +39,12 @@ export function VitalsBar({
   const takeRest = useCharacterStore((s) => s.takeRest);
   const lastRestSummary = useCharacterStore((s) => s.lastRestSummary);
 
-  const [hpDelta, setHpDelta] = useState('5');
-  const [tempInput, setTempInput] = useState(String(hpTemp));
+  const [hpDelta, setHpDelta] = useState(5);
+  const [tempInput, setTempInput] = useState(hpTemp);
   const [showAllConditions, setShowAllConditions] = useState(false);
 
-  const parsedDelta = Math.max(0, Number.parseInt(hpDelta, 10) || 0);
-  const parsedTemp = Math.max(0, Number.parseInt(tempInput, 10) || 0);
+  const parsedDelta = Math.max(0, hpDelta);
+  const parsedTemp = Math.max(0, tempInput);
 
   const visibleConditions = showAllConditions ? SRD_CONDITIONS : SRD_CONDITIONS.slice(0, 6);
 
@@ -91,13 +89,11 @@ export function VitalsBar({
           </div>
 
           <div className="tc-vitals__hp-controls">
-            <input
-              type="number"
+            <NumberSpinner
               min={0}
-              className="tc-vitals__input"
               value={hpDelta}
-              onChange={(e) => setHpDelta(e.target.value)}
-              aria-label="HP change amount"
+              onChange={setHpDelta}
+              ariaLabel="HP change amount"
             />
             <Button
               size="sm"
@@ -116,13 +112,11 @@ export function VitalsBar({
               Heal
             </Button>
 
-            <input
-              type="number"
+            <NumberSpinner
               min={0}
-              className="tc-vitals__input"
               value={tempInput}
-              onChange={(e) => setTempInput(e.target.value)}
-              aria-label="Temporary HP amount"
+              onChange={setTempInput}
+              ariaLabel="Temporary HP amount"
             />
             <Button size="sm" onClick={() => setTempHp(parsedTemp)}>
               Set Temp
@@ -131,27 +125,16 @@ export function VitalsBar({
         </div>
 
         <div className="tc-vitals__row">
-          <div className="tc-vitals__stepper" aria-label="2024 Exhaustion level">
+          <div className="tc-vitals__hp-controls" aria-label="2024 Exhaustion level">
             <span>Exhaustion (2024):</span>
-            <Button
-              size="sm"
-              variant="ghost"
-              onClick={() => setExhaustion(Math.max(0, exhaustion - 1) as ExhaustionLevel)}
-              disabled={exhaustion <= 0}
-              aria-label="Decrease exhaustion"
-            >
-              <Minus size={14} aria-hidden="true" />
-            </Button>
-            <span className="tc-vitals__stepper-val">{exhaustion}</span>
-            <Button
-              size="sm"
-              variant="ghost"
-              onClick={() => setExhaustion(Math.min(6, exhaustion + 1) as ExhaustionLevel)}
-              disabled={exhaustion >= 6}
-              aria-label="Increase exhaustion"
-            >
-              <Plus size={14} aria-hidden="true" />
-            </Button>
+            <NumberSpinner
+              value={exhaustion}
+              onChange={(val) => setExhaustion(val as ExhaustionLevel)}
+              min={0}
+              max={6}
+              compact
+              ariaLabel="2024 Exhaustion level"
+            />
             {exhaustion > 0 && (
               <Badge tone="warning">
                 -{exhaustion * 2} d20 / -{exhaustion * 5} ft
