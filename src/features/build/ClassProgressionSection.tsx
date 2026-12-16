@@ -1,0 +1,191 @@
+import { useMemo, useState } from 'react';
+import { Plus, Trash2 } from 'lucide-react';
+import { Badge, Button, Card, NumberSpinner } from '@/components/ui';
+import {
+  CUSTOM_OPTION_VALUE,
+  addClassToCharacter,
+  applySubclassToCharacter,
+  splitCatalogBySource,
+} from '@/features/build/buildUtils';
+import type { Character, ClassLevel } from '@/types';
+import type { CatalogClass, CatalogSubclass } from '@/utils/catalogResolver';
+
+export interface ClassProgressionSectionProps {
+  character: Character;
+  classCatalog: readonly CatalogClass[];
+  subclassCatalog: readonly CatalogSubclass[];
+  onUpdateCharacter: (next: Character) => void;
+}
+
+export function ClassProgressionSection({
+  character,
+  classCatalog,
+  subclassCatalog,
+  onUpdateCharacter,
+}: ClassProgressionSectionProps) {
+  const [selectedClassId, setSelectedClassId] = useState(classCatalog[0]?.id ?? 'fighter');
+  const [customSubclassMap, setCustomSubclassMap] = useState<Record<string, boolean>>({});
+
+  const groupedClasses = useMemo(() => splitCatalogBySource(classCatalog), [classCatalog]);
+
+  const handleAddClass = () => {
+    const cls = classCatalog.find((c) => c.id === selectedClassId);
+    if (!cls) return;
+    onUpdateCharacter(addClassToCharacter(character, cls));
+  };
+
+  const handleUpdateClass = (classId: string, patch: Partial<ClassLevel>) => {
+    onUpdateCharacter({
+      ...character,
+      classes: character.classes.map((cls) => (cls.classId === classId ? { ...cls, ...patch } : cls)),
+    });
+  };
+
+  const handleSubclassChange = (classId: string, value: string, matchingSubclasses: readonly CatalogSubclass[]) => {
+    if (value === '') {
+      setCustomSubclassMap((prev) => ({ ...prev, [classId]: false }));
+      onUpdateCharacter(applySubclassToCharacter(character, classId, null));
+      return;
+    }
+    if (value === CUSTOM_OPTION_VALUE) {
+      setCustomSubclassMap((prev) => ({ ...prev, [classId]: true }));
+      return;
+    }
+    const found = matchingSubclasses.find((s) => s.id === value) ?? null;
+    setCustomSubclassMap((prev) => ({ ...prev, [classId]: false }));
+    onUpdateCharacter(applySubclassToCharacter(character, classId, found));
+  };
+
+  return (
+    <Card title="2024 Classes & Levels">
+      <div className="tc-build__list">
+        {character.classes.map((cls) => {
+          const matchingSubclasses = subclassCatalog.filter((s) => s.parentClassId === cls.classId);
+          const groupedSubs = splitCatalogBySource(matchingSubclasses);
+          const matchedSub =
+            matchingSubclasses.find((s) => s.id === cls.subclassId) ??
+            matchingSubclasses.find(
+              (s) => cls.subclassName && s.name.toLowerCase() === cls.subclassName.toLowerCase(),
+            ) ??
+            null;
+          const isCustomSub =
+            Boolean(customSubclassMap[cls.classId]) ||
+            (Boolean(cls.subclassName) && !matchedSub);
+
+          return (
+            <div key={cls.classId} className="tc-build__row">
+              <div className="tc-build__row-info">
+                <strong>{cls.className}</strong>
+                <Badge tone="primary">d{cls.hitDie}</Badge>
+                {cls.level < 3 && (
+                  <span className="tc-build__hint">Subclass unlocks at Lv 3</span>
+                )}
+              </div>
+
+              <div className="tc-build__actions">
+                <select
+                  aria-label={`${cls.className} subclass`}
+                  className="tc-build__select tc-build__select--compact"
+                  value={isCustomSub ? CUSTOM_OPTION_VALUE : (matchedSub?.id ?? '')}
+                  onChange={(e) => handleSubclassChange(cls.classId, e.target.value, matchingSubclasses)}
+                >
+                  <option value="">{cls.level < 3 ? 'Subclass (Lv 3)' : 'Select Subclass...'}</option>
+                  {groupedSubs.srd.length > 0 && (
+                    <optgroup label="PHB 2024">
+                      {groupedSubs.srd.map((sub) => (
+                        <option key={sub.id} value={sub.id}>
+                          {sub.name}
+                        </option>
+                      ))}
+                    </optgroup>
+                  )}
+                  {groupedSubs.homebrew.length > 0 && (
+                    <optgroup label="Homebrew">
+                      {groupedSubs.homebrew.map((sub) => (
+                        <option key={sub.id} value={sub.id}>
+                          {sub.name}
+                        </option>
+                      ))}
+                    </optgroup>
+                  )}
+                  <option value={CUSTOM_OPTION_VALUE}>Custom Subclass...</option>
+                </select>
+
+                {isCustomSub && (
+                  <input
+                    aria-label={`${cls.className} custom subclass`}
+                    placeholder="Custom subclass"
+                    className="tc-build__input tc-build__input--compact"
+                    style={{ width: 140 }}
+                    value={cls.subclassName ?? ''}
+                    onChange={(e) =>
+                      onUpdateCharacter(
+                        applySubclassToCharacter(character, cls.classId, null, e.target.value),
+                      )
+                    }
+                  />
+                )}
+
+                <NumberSpinner
+                  ariaLabel={`${cls.className} level`}
+                  min={1}
+                  max={20}
+                  compact
+                  value={cls.level}
+                  onChange={(level) => handleUpdateClass(cls.classId, { level })}
+                />
+
+                {character.classes.length > 1 && (
+                  <Button
+                    size="sm"
+                    variant="danger"
+                    onClick={() =>
+                      onUpdateCharacter({
+                        ...character,
+                        classes: character.classes.filter((c) => c.classId !== cls.classId),
+                      })
+                    }
+                    aria-label={`Remove ${cls.className}`}
+                  >
+                    <Trash2 size={14} aria-hidden="true" />
+                  </Button>
+                )}
+              </div>
+            </div>
+          );
+        })}
+
+        <div className="tc-build__actions">
+          <select
+            aria-label="Add class"
+            className="tc-build__select"
+            style={{ width: 'auto', flex: 1 }}
+            value={selectedClassId}
+            onChange={(e) => setSelectedClassId(e.target.value)}
+          >
+            <optgroup label="PHB 2024">
+              {groupedClasses.srd.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name} (d{c.hitDie})
+                </option>
+              ))}
+            </optgroup>
+            {groupedClasses.homebrew.length > 0 && (
+              <optgroup label="Homebrew">
+                {groupedClasses.homebrew.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name} (d{c.hitDie})
+                  </option>
+                ))}
+              </optgroup>
+            )}
+          </select>
+          <Button size="sm" variant="primary" onClick={handleAddClass}>
+            <Plus size={14} aria-hidden="true" />
+            <span>Add Class</span>
+          </Button>
+        </div>
+      </div>
+    </Card>
+  );
+}

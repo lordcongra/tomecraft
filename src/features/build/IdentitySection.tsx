@@ -1,0 +1,220 @@
+import { useMemo, useState } from 'react';
+import { Badge, Card, NumberSpinner } from '@/components/ui';
+import {
+  CUSTOM_OPTION_VALUE,
+  applyBackgroundToCharacter,
+  applyCustomSpeciesToCharacter,
+  applySpeciesToCharacter,
+  splitCatalogBySource,
+} from '@/features/build/buildUtils';
+import type { Character } from '@/types';
+import type { BackgroundAsiChoice } from '@/utils/adapter2014';
+import type { CatalogBackground, CatalogFeat, CatalogSpecies } from '@/utils/catalogResolver';
+
+export interface IdentitySectionProps {
+  character: Character;
+  speciesCatalog: readonly CatalogSpecies[];
+  backgroundCatalog: readonly CatalogBackground[];
+  featCatalog: readonly CatalogFeat[];
+  onUpdateCharacter: (next: Character) => void;
+  onBackgroundAsiApplied?: (choice: BackgroundAsiChoice) => void;
+}
+
+export function IdentitySection({
+  character,
+  speciesCatalog,
+  backgroundCatalog,
+  featCatalog,
+  onUpdateCharacter,
+  onBackgroundAsiApplied,
+}: IdentitySectionProps) {
+  const [speciesQuery, setSpeciesQuery] = useState('');
+  const [backgroundQuery, setBackgroundQuery] = useState('');
+  const [forceCustomSpecies, setForceCustomSpecies] = useState(false);
+  const [forceCustomBackground, setForceCustomBackground] = useState(false);
+
+  const matchedSpecies = useMemo(
+    () => speciesCatalog.find((s) => s.name.toLowerCase() === character.species.trim().toLowerCase()) ?? null,
+    [speciesCatalog, character.species],
+  );
+
+  const matchedBackground = useMemo(
+    () => backgroundCatalog.find((b) => b.name.toLowerCase() === character.background.trim().toLowerCase()) ?? null,
+    [backgroundCatalog, character.background],
+  );
+
+  const isCustomSpecies = forceCustomSpecies || (!matchedSpecies && character.species.trim().length > 0);
+  const isCustomBackground = forceCustomBackground || (!matchedBackground && character.background.trim().length > 0);
+
+  const filteredSpecies = useMemo(() => {
+    const q = speciesQuery.trim().toLowerCase();
+    const list = q ? speciesCatalog.filter((s) => s.name.toLowerCase().includes(q)) : speciesCatalog;
+    return splitCatalogBySource(list);
+  }, [speciesCatalog, speciesQuery]);
+
+  const filteredBackgrounds = useMemo(() => {
+    const q = backgroundQuery.trim().toLowerCase();
+    const list = q ? backgroundCatalog.filter((b) => b.name.toLowerCase().includes(q)) : backgroundCatalog;
+    return splitCatalogBySource(list);
+  }, [backgroundCatalog, backgroundQuery]);
+
+  const handleSpeciesSelect = (value: string) => {
+    if (value === CUSTOM_OPTION_VALUE) {
+      setForceCustomSpecies(true);
+      onUpdateCharacter(applyCustomSpeciesToCharacter(character, character.species));
+      return;
+    }
+    const found = speciesCatalog.find((s) => s.id === value);
+    if (!found) return;
+    setForceCustomSpecies(false);
+    onUpdateCharacter(applySpeciesToCharacter(character, found));
+  };
+
+  const handleBackgroundSelect = (value: string) => {
+    if (value === CUSTOM_OPTION_VALUE) {
+      setForceCustomBackground(true);
+      return;
+    }
+    const found = backgroundCatalog.find((b) => b.id === value);
+    if (!found) return;
+    setForceCustomBackground(false);
+    const result = applyBackgroundToCharacter(character, found, featCatalog);
+    onUpdateCharacter(result.character);
+    if (result.asiChoice && onBackgroundAsiApplied) {
+      onBackgroundAsiApplied(result.asiChoice);
+    }
+  };
+
+  return (
+    <Card title="Identity & Vitals">
+      <div className="tc-build__field-grid">
+        <label className="tc-build__field">
+          <span className="tc-build__label">Name</span>
+          <input
+            className="tc-build__input"
+            value={character.name}
+            onChange={(e) => onUpdateCharacter({ ...character, name: e.target.value })}
+          />
+        </label>
+
+        <div className="tc-build__field">
+          <span className="tc-build__label">Base Max HP</span>
+          <NumberSpinner
+            min={1}
+            value={character.hp.max}
+            ariaLabel="Base Max HP"
+            onChange={(max) =>
+              onUpdateCharacter({
+                ...character,
+                hp: { ...character.hp, max, current: Math.min(character.hp.current, max) },
+              })
+            }
+          />
+        </div>
+
+        <div className="tc-build__field">
+          <span className="tc-build__label">Species</span>
+          <input
+            type="search"
+            aria-label="Filter species"
+            placeholder="Filter species..."
+            className="tc-build__input tc-build__input--compact"
+            value={speciesQuery}
+            onChange={(e) => setSpeciesQuery(e.target.value)}
+          />
+          <select
+            aria-label="Species"
+            className="tc-build__select"
+            value={isCustomSpecies ? CUSTOM_OPTION_VALUE : (matchedSpecies?.id ?? CUSTOM_OPTION_VALUE)}
+            onChange={(e) => handleSpeciesSelect(e.target.value)}
+          >
+            <optgroup label="PHB 2024">
+              {filteredSpecies.srd.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.name} ({s.speed} ft.)
+                </option>
+              ))}
+            </optgroup>
+            {filteredSpecies.homebrew.length > 0 && (
+              <optgroup label="Homebrew">
+                {filteredSpecies.homebrew.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.name} ({s.speed} ft.)
+                  </option>
+                ))}
+              </optgroup>
+            )}
+            <option value={CUSTOM_OPTION_VALUE}>Custom Species...</option>
+          </select>
+          {isCustomSpecies && (
+            <input
+              aria-label="Custom species name"
+              placeholder="Enter custom species"
+              className="tc-build__input"
+              value={character.species}
+              onChange={(e) => onUpdateCharacter(applyCustomSpeciesToCharacter(character, e.target.value))}
+            />
+          )}
+          {matchedSpecies && (
+            <div className="tc-build__summary">
+              <Badge tone="neutral">{matchedSpecies.size}</Badge>
+              <Badge tone="primary">{matchedSpecies.speed} ft.</Badge>
+              {matchedSpecies.darkvision && <Badge tone="neutral">DV {matchedSpecies.darkvision} ft.</Badge>}
+            </div>
+          )}
+        </div>
+
+        <div className="tc-build__field">
+          <span className="tc-build__label">Background</span>
+          <input
+            type="search"
+            aria-label="Filter backgrounds"
+            placeholder="Filter backgrounds..."
+            className="tc-build__input tc-build__input--compact"
+            value={backgroundQuery}
+            onChange={(e) => setBackgroundQuery(e.target.value)}
+          />
+          <select
+            aria-label="Background"
+            className="tc-build__select"
+            value={isCustomBackground ? CUSTOM_OPTION_VALUE : (matchedBackground?.id ?? CUSTOM_OPTION_VALUE)}
+            onChange={(e) => handleBackgroundSelect(e.target.value)}
+          >
+            <optgroup label="PHB 2024">
+              {filteredBackgrounds.srd.map((b) => (
+                <option key={b.id} value={b.id}>
+                  {b.name} ({b.originFeatName})
+                </option>
+              ))}
+            </optgroup>
+            {filteredBackgrounds.homebrew.length > 0 && (
+              <optgroup label="Homebrew">
+                {filteredBackgrounds.homebrew.map((b) => (
+                  <option key={b.id} value={b.id}>
+                    {b.name} ({b.originFeatName})
+                  </option>
+                ))}
+              </optgroup>
+            )}
+            <option value={CUSTOM_OPTION_VALUE}>Custom Background...</option>
+          </select>
+          {isCustomBackground && (
+            <input
+              aria-label="Custom background name"
+              placeholder="Enter custom background"
+              className="tc-build__input"
+              value={character.background}
+              onChange={(e) => onUpdateCharacter({ ...character, background: e.target.value })}
+            />
+          )}
+          {matchedBackground && (
+            <p className="tc-build__hint">
+              Origin Feat: <strong>{matchedBackground.originFeatName}</strong> • ASIs:{' '}
+              {matchedBackground.abilityOptions.map((a) => a.toUpperCase()).join('/')}
+            </p>
+          )}
+        </div>
+      </div>
+    </Card>
+  );
+}

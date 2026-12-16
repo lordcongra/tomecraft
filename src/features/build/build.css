@@ -156,3 +156,29 @@
 .tc-build__file-input {
   display: none;
 }
+
+.tc-build__input--compact {
+  padding: 5px 8px;
+  font-size: 0.8125rem;
+}
+
+.tc-build__select--compact {
+  width: auto;
+  min-width: 140px;
+  padding: 5px 8px;
+  font-size: 0.8125rem;
+}
+
+.tc-build__summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 2px;
+}
+
+.tc-build__hint {
+  margin: 2px 0 0;
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  line-height: 1.35;
+}

@@ -1,23 +1,27 @@
 import { useMemo, useRef, useState, type ChangeEvent } from 'react';
-import { Plus, Trash2, Upload, UserPlus, X } from 'lucide-react';
+import { Upload, UserPlus, X } from 'lucide-react';
 import { Badge, Button, Card, MediaImage, NumberSpinner, StatChip } from '@/components/ui';
-import { createClassResourcePools, SRD_CLASSES, SRD_CLASS_MAP, SRD_WEAPON_MASTERIES } from '@/data';
+import { SRD_WEAPON_MASTERIES } from '@/data';
+import { ClassProgressionSection } from '@/features/build/ClassProgressionSection';
+import { FeatPickerSection } from '@/features/build/FeatPickerSection';
+import { IdentitySection } from '@/features/build/IdentitySection';
 import { useCharacterStore } from '@/store/useCharacterStore';
-import type { AbilityKey, Character, ClassLevel, FeatCategory } from '@/types';
+import { useHomebrewStore } from '@/store/useHomebrewStore';
+import type { AbilityKey } from '@/types';
 import { buildBackgroundAsiBonuses, type BackgroundAsiChoice } from '@/utils/adapter2014';
+import {
+  resolveBackgroundCatalog,
+  resolveClassCatalog,
+  resolveFeatCatalog,
+  resolveSpeciesCatalog,
+  resolveSubclassCatalog,
+} from '@/utils/catalogResolver';
 import { createBlankCharacter } from '@/utils/characterFactory';
 import { deleteMediaAsset, saveMediaAsset } from '@/utils/mediaStorage';
-import { parseModifierRules } from '@/utils/modifierParser';
 import { ABILITY_KEYS, resolveCharacterStats } from '@/utils/statResolver';
 import '@/features/build/build.css';
 
 const PORTRAIT_KEY = 'tomecraft-character-portraits';
-const FEAT_CATEGORIES: ReadonlyArray<{ value: FeatCategory; label: string }> = [
-  { value: 'origin', label: 'Origin' },
-  { value: 'general', label: 'General' },
-  { value: 'fighting-style', label: 'Fighting Style' },
-  { value: 'epic-boon', label: 'Epic Boon' },
-];
 
 function readMap(): Record<string, string> {
   try {
@@ -43,6 +47,7 @@ export function BuildView() {
   const activeCharacterId = useCharacterStore((s) => s.activeCharacterId);
   const setActiveCharacter = useCharacterStore((s) => s.setActiveCharacter);
   const upsertCharacter = useCharacterStore((s) => s.upsertCharacter);
+  const packs = useHomebrewStore((s) => s.packs);
 
   const character = useMemo(
     () => characters.find((c) => c.id === activeCharacterId) ?? null,
@@ -50,18 +55,19 @@ export function BuildView() {
   );
   const stats = useMemo(() => (character ? resolveCharacterStats(character) : null), [character]);
 
+  const speciesCatalog = useMemo(() => resolveSpeciesCatalog(packs), [packs]);
+  const backgroundCatalog = useMemo(() => resolveBackgroundCatalog(packs), [packs]);
+  const classCatalog = useMemo(() => resolveClassCatalog(packs), [packs]);
+  const subclassCatalog = useMemo(() => resolveSubclassCatalog(packs), [packs]);
+  const featCatalog = useMemo(() => resolveFeatCatalog(packs), [packs]);
+
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [portraitMap, setPortraitMap] = useState<Record<string, string>>(readMap);
-  const [selectedClassId, setSelectedClassId] = useState('fighter');
   const [asiMode, setAsiMode] = useState<'2-1' | '1-1-1'>('2-1');
   const [plusTwo, setPlusTwo] = useState<AbilityKey>('str');
   const [plusOne, setPlusOne] = useState<AbilityKey>('con');
   const [tripleAsi, setTripleAsi] = useState<[AbilityKey, AbilityKey, AbilityKey]>(['str', 'dex', 'con']);
   const [asiError, setAsiError] = useState<string | null>(null);
-  const [featName, setFeatName] = useState('');
-  const [featCategory, setFeatCategory] = useState<FeatCategory>('origin');
-  const [featSource, setFeatSource] = useState('2024 Ruleset');
-  const [featShorthand, setFeatShorthand] = useState('');
 
   if (!character || !stats) {
     return (
@@ -97,25 +103,6 @@ export function BuildView() {
     writeMap(next);
   };
 
-  const handleAddClass = () => {
-    const tpl = SRD_CLASS_MAP[selectedClassId];
-    if (!tpl || character.classes.some((c) => c.classId === tpl.id)) return;
-    const existingIds = new Set(character.resources.map((r) => r.id));
-    const addedRes = createClassResourcePools(tpl.id).filter((r) => !existingIds.has(r.id));
-    upsertCharacter({
-      ...character,
-      classes: [...character.classes, { classId: tpl.id, className: tpl.name, level: 1, hitDie: tpl.hitDie, hitDiceUsed: 0 }],
-      resources: [...character.resources, ...addedRes],
-    });
-  };
-
-  const handleUpdateClass = (classId: string, patch: Partial<ClassLevel>) => {
-    upsertCharacter({
-      ...character,
-      classes: character.classes.map((cls) => (cls.classId === classId ? { ...cls, ...patch } : cls)),
-    });
-  };
-
   const handleApplyBackgroundAsi = () => {
     try {
       const choice: BackgroundAsiChoice =
@@ -128,17 +115,16 @@ export function BuildView() {
     }
   };
 
-  const handleAddFeat = () => {
-    const name = featName.trim();
-    if (!name) return;
-    const id = `feat-${Date.now().toString(36)}`;
-    const parsed = featShorthand.trim() ? parseModifierRules(featShorthand, { sourceId: id, sourceLabel: name }) : { modifiers: [] };
-    upsertCharacter({
-      ...character,
-      feats: [...character.feats, { id, name, category: featCategory, sourceLabel: featSource.trim() || '2024 Feat', modifiers: parsed.modifiers }],
-    });
-    setFeatName('');
-    setFeatShorthand('');
+  const handleSyncBackgroundAsiState = (choice: BackgroundAsiChoice) => {
+    setAsiError(null);
+    if (choice.mode === '2-1') {
+      setAsiMode('2-1');
+      setPlusTwo(choice.plusTwo);
+      setPlusOne(choice.plusOne);
+    } else {
+      setAsiMode('1-1-1');
+      setTripleAsi(choice.abilities);
+    }
   };
 
   return (
@@ -150,85 +136,62 @@ export function BuildView() {
           </div>
           <div>
             <h2>Character Builder (2024 Rules)</h2>
-            <p className="tc-build__muted">Level {stats.totalLevel} • PB +{stats.proficiencyBonus} • AC {stats.ac} • Max HP {stats.maxHp}</p>
+            <p className="tc-build__muted">
+              Level {stats.totalLevel} • PB +{stats.proficiencyBonus} • AC {stats.ac} • Max HP {stats.maxHp} • Speed {stats.speed.walk} ft.
+            </p>
           </div>
         </div>
         <div className="tc-build__actions">
-          <select aria-label="Active character" className="tc-build__select" style={{ width: 'auto', minWidth: 160 }} value={character.id} onChange={(e) => setActiveCharacter(e.target.value)}>
+          <select
+            aria-label="Active character"
+            className="tc-build__select"
+            style={{ width: 'auto', minWidth: 160 }}
+            value={character.id}
+            onChange={(e) => setActiveCharacter(e.target.value)}
+          >
             {characters.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
           </select>
-          <Button size="sm" variant="secondary" onClick={() => { const c = createBlankCharacter(); upsertCharacter(c); setActiveCharacter(c.id); }}>
-            <UserPlus size={14} aria-hidden="true" /><span>New</span>
+          <Button
+            size="sm"
+            variant="secondary"
+            onClick={() => {
+              const c = createBlankCharacter();
+              upsertCharacter(c);
+              setActiveCharacter(c.id);
+            }}
+          >
+            <UserPlus size={14} aria-hidden="true" />
+            <span>New</span>
           </Button>
           <input ref={fileInputRef} type="file" accept="image/*" className="tc-build__file-input" onChange={handlePortraitUpload} />
-          <Button size="sm" onClick={() => fileInputRef.current?.click()}><Upload size={14} aria-hidden="true" /><span>Portrait</span></Button>
-          {portraitKey && <Button size="sm" variant="ghost" onClick={handleClearPortrait} aria-label="Clear portrait"><X size={14} aria-hidden="true" /></Button>}
+          <Button size="sm" onClick={() => fileInputRef.current?.click()}>
+            <Upload size={14} aria-hidden="true" />
+            <span>Portrait</span>
+          </Button>
+          {portraitKey && (
+            <Button size="sm" variant="ghost" onClick={handleClearPortrait} aria-label="Clear portrait">
+              <X size={14} aria-hidden="true" />
+            </Button>
+          )}
         </div>
       </header>
 
       <div className="tc-build__grid">
-        <Card title="Identity & Vitals">
-          <div className="tc-build__field-grid">
-            <label className="tc-build__field">
-              <span className="tc-build__label">Name</span>
-              <input className="tc-build__input" value={character.name} onChange={(e) => upsertCharacter({ ...character, name: e.target.value })} />
-            </label>
-            <label className="tc-build__field">
-              <span className="tc-build__label">Species</span>
-              <input className="tc-build__input" value={character.species} onChange={(e) => upsertCharacter({ ...character, species: e.target.value })} />
-            </label>
-            <label className="tc-build__field">
-              <span className="tc-build__label">Background</span>
-              <input className="tc-build__input" value={character.background} onChange={(e) => upsertCharacter({ ...character, background: e.target.value })} />
-            </label>
-            <div className="tc-build__field">
-              <span className="tc-build__label">Base Max HP</span>
-              <NumberSpinner
-                min={1}
-                value={character.hp.max}
-                ariaLabel="Base Max HP"
-                onChange={(max) => {
-                  upsertCharacter({ ...character, hp: { ...character.hp, max, current: Math.min(character.hp.current, max) } });
-                }}
-              />
-            </div>
-          </div>
-        </Card>
+        <IdentitySection
+          character={character}
+          speciesCatalog={speciesCatalog}
+          backgroundCatalog={backgroundCatalog}
+          featCatalog={featCatalog}
+          onUpdateCharacter={upsertCharacter}
+          onBackgroundAsiApplied={handleSyncBackgroundAsiState}
+        />
 
-        <Card title="2024 Classes & Levels">
-          <div className="tc-build__list">
-            {character.classes.map((cls) => (
-              <div key={cls.classId} className="tc-build__row">
-                <div className="tc-build__row-info">
-                  <strong>{cls.className}</strong>
-                  <Badge tone="primary">d{cls.hitDie}</Badge>
-                </div>
-                <div className="tc-build__actions">
-                  <input aria-label={`${cls.className} subclass`} placeholder="Subclass" className="tc-build__input" style={{ width: 120 }} value={cls.subclassName ?? ''} onChange={(e) => handleUpdateClass(cls.classId, { subclassName: e.target.value || undefined })} />
-                  <NumberSpinner
-                    ariaLabel={`${cls.className} level`}
-                    min={1}
-                    max={20}
-                    compact
-                    value={cls.level}
-                    onChange={(level) => handleUpdateClass(cls.classId, { level })}
-                  />
-                  {character.classes.length > 1 && (
-                    <Button size="sm" variant="danger" onClick={() => upsertCharacter({ ...character, classes: character.classes.filter((c) => c.classId !== cls.classId) })} aria-label={`Remove ${cls.className}`}>
-                      <Trash2 size={14} aria-hidden="true" />
-                    </Button>
-                  )}
-                </div>
-              </div>
-            ))}
-            <div className="tc-build__actions">
-              <select aria-label="Add class" className="tc-build__select" style={{ width: 'auto', flex: 1 }} value={selectedClassId} onChange={(e) => setSelectedClassId(e.target.value)}>
-                {SRD_CLASSES.map((c) => <option key={c.id} value={c.id}>{c.name} (d{c.hitDie})</option>)}
-              </select>
-              <Button size="sm" variant="primary" onClick={handleAddClass}><Plus size={14} aria-hidden="true" /><span>Add Class</span></Button>
-            </div>
-          </div>
-        </Card>
+        <ClassProgressionSection
+          character={character}
+          classCatalog={classCatalog}
+          subclassCatalog={subclassCatalog}
+          onUpdateCharacter={upsertCharacter}
+        />
       </div>
 
       <Card title="Base Abilities & 2024 Background ASIs">
@@ -291,31 +254,11 @@ export function BuildView() {
       </Card>
 
       <div className="tc-build__grid">
-        <Card title="2024 Feats (Origin / General / Fighting Style / Epic Boon)">
-          <div className="tc-build__list">
-            {character.feats.map((feat) => (
-              <div key={feat.id} className="tc-build__row">
-                <div className="tc-build__row-info">
-                  <strong>{feat.name}</strong>
-                  <Badge tone="primary">{feat.category}</Badge>
-                  <span className="tc-build__muted">{feat.sourceLabel}</span>
-                </div>
-                <Button size="sm" variant="ghost" onClick={() => upsertCharacter({ ...character, feats: character.feats.filter((f) => f.id !== feat.id) })} aria-label={`Remove feat ${feat.name}`}>
-                  <Trash2 size={14} aria-hidden="true" />
-                </Button>
-              </div>
-            ))}
-            <div className="tc-build__field-grid">
-              <input aria-label="Feat name" placeholder="Feat name (e.g. Alert)" className="tc-build__input" value={featName} onChange={(e) => setFeatName(e.target.value)} />
-              <select aria-label="Feat category" className="tc-build__select" value={featCategory} onChange={(e) => setFeatCategory(e.target.value as FeatCategory)}>
-                {FEAT_CATEGORIES.map((cat) => <option key={cat.value} value={cat.value}>{cat.label}</option>)}
-              </select>
-              <input aria-label="Feat source" placeholder="Source label" className="tc-build__input" value={featSource} onChange={(e) => setFeatSource(e.target.value)} />
-              <input aria-label="Feat modifiers shorthand" placeholder="Optional: +3 initiative" className="tc-build__input" value={featShorthand} onChange={(e) => setFeatShorthand(e.target.value)} />
-            </div>
-            <Button size="sm" variant="primary" onClick={handleAddFeat} style={{ alignSelf: 'flex-start' }}><Plus size={14} aria-hidden="true" /><span>Add Feat</span></Button>
-          </div>
-        </Card>
+        <FeatPickerSection
+          character={character}
+          featCatalog={featCatalog}
+          onUpdateCharacter={upsertCharacter}
+        />
 
         <Card title="Weapon Masteries & Saving Throws">
           <div className="tc-build__list">
