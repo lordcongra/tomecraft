@@ -4,9 +4,8 @@ import type {
   FeatCategory,
   FeatEntry,
   Modifier,
-  ResourcePool,
-  ResourceTemplate,
 } from '@/types';
+import { replaceTaggedModifiers } from '@/features/build/classUtils';
 import {
   collectSkillGrantsFromModifiers,
   collectSkillGrantsFromProse,
@@ -15,13 +14,17 @@ import {
 import { buildBackgroundAsiBonuses, type BackgroundAsiChoice } from '@/utils/adapter2014';
 import type {
   CatalogBackground,
-  CatalogClass,
   CatalogFeat,
   CatalogMeta,
   CatalogSpecies,
-  CatalogSubclass,
 } from '@/utils/catalogResolver';
 import { parseModifierRules } from '@/utils/modifierParser';
+
+export {
+  addClassToCharacter,
+  applySubclassToCharacter,
+  removeClassFromCharacter,
+} from '@/features/build/classUtils';
 
 export const CUSTOM_OPTION_VALUE = '__custom__';
 
@@ -53,28 +56,6 @@ export function formatCatalogSourceLabel(meta: CatalogMeta): string {
     return meta.packName ? `Homebrew: ${meta.packName}` : 'Homebrew';
   }
   return 'PHB 2024';
-}
-
-function mergeResourcePools(
-  existing: readonly ResourcePool[],
-  templates: readonly ResourceTemplate[] | undefined,
-): ResourcePool[] {
-  if (!templates || templates.length === 0) {
-    return [...existing];
-  }
-  const existingIds = new Set(existing.map((r) => r.id));
-  const added: ResourcePool[] = templates
-    .filter((tpl) => !existingIds.has(tpl.id))
-    .map((tpl) => ({ ...tpl, current: tpl.max }));
-  return [...existing, ...added];
-}
-
-function replaceTaggedModifiers(
-  modifiers: readonly Modifier[],
-  sourceId: string,
-  nextModifiers: readonly Modifier[],
-): Modifier[] {
-  return [...modifiers.filter((m) => m.sourceId !== sourceId), ...nextModifiers];
 }
 
 /**
@@ -248,72 +229,6 @@ export function applyBackgroundToCharacter(
       customModifiers: replaceTaggedModifiers(character.customModifiers, 'background', bgMods),
     },
     asiChoice,
-  };
-}
-
-/**
- * Add a catalog Class to a Character, merging resource pools and primary saving throw proficiencies.
- */
-export function addClassToCharacter(character: Character, cls: CatalogClass): Character {
-  if (character.classes.some((c) => c.classId === cls.id)) {
-    return character;
-  }
-
-  const isPrimaryClass = character.classes.length === 0;
-  const nextSaves =
-    isPrimaryClass || character.savingThrowProficiencies.length === 0
-      ? [...cls.savingThrowProficiencies]
-      : character.savingThrowProficiencies;
-
-  return {
-    ...character,
-    classes: [
-      ...character.classes,
-      {
-        classId: cls.id,
-        className: cls.name,
-        level: 1,
-        hitDie: cls.hitDie,
-        hitDiceUsed: 0,
-      },
-    ],
-    savingThrowProficiencies: nextSaves,
-    resources: mergeResourcePools(character.resources, cls.resourceTemplates),
-  };
-}
-
-/**
- * Apply a catalog Subclass to an existing class entry on a Character.
- */
-export function applySubclassToCharacter(
-  character: Character,
-  classId: string,
-  subclass: CatalogSubclass | null,
-  customSubclassName?: string,
-): Character {
-  const tag = `subclass:${classId}`;
-  const nextMods: Modifier[] = subclass
-    ? subclass.modifiers.map((mod, idx) => ({
-        ...mod,
-        id: `subclass-mod-${subclass.id}-${idx}-${mod.id}`,
-        sourceId: tag,
-        sourceLabel: mod.sourceLabel || subclass.name,
-      }))
-    : [];
-
-  return {
-    ...character,
-    classes: character.classes.map((cls) =>
-      cls.classId === classId
-        ? {
-            ...cls,
-            subclassId: subclass?.id,
-            subclassName: subclass ? subclass.name : customSubclassName || undefined,
-          }
-        : cls,
-    ),
-    resources: mergeResourcePools(character.resources, subclass?.resourceTemplates),
-    customModifiers: replaceTaggedModifiers(character.customModifiers, tag, nextMods),
   };
 }
 

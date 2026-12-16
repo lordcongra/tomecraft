@@ -43,7 +43,7 @@ export function MarkdownImportPanel({ onImportParsed }: MarkdownImportPanelProps
           </span>
           <textarea
             aria-label="Paste homebrew markdown"
-            placeholder="## Wechselkind&#10;- **Creature Type:** Fey&#10;- **Size:** Medium or Small&#10;- **Speed:** 35 feet&#10;### Combat Traits&#10;- **Fey Resilience.** Resistance to psychic damage..."
+            placeholder="## Species or Feat Name&#10;- **Creature Type:** Humanoid&#10;- **Size:** Medium or Small&#10;- **Speed:** 30 feet&#10;### Traits&#10;- **Trait Name.** Describe the trait's rules or modifiers..."
             className="tc-homebrew__textarea"
             value={rawMarkdown}
             onChange={(e) => setRawMarkdown(e.target.value)}

@@ -63,6 +63,11 @@ export function IdentitySection({
   }, [backgroundCatalog, backgroundQuery]);
 
   const handleSpeciesSelect = (value: string) => {
+    if (value === '') {
+      setForceCustomSpecies(false);
+      onUpdateCharacter(applyCustomSpeciesToCharacter(character, ''));
+      return;
+    }
     if (value === CUSTOM_OPTION_VALUE) {
       setForceCustomSpecies(true);
       onUpdateCharacter(applyCustomSpeciesToCharacter(character, character.species));
@@ -75,6 +80,11 @@ export function IdentitySection({
   };
 
   const handleBackgroundSelect = (value: string) => {
+    if (value === '') {
+      setForceCustomBackground(false);
+      onUpdateCharacter({ ...character, background: '' });
+      return;
+    }
     if (value === CUSTOM_OPTION_VALUE) {
       setForceCustomBackground(true);
       return;
@@ -129,9 +139,10 @@ export function IdentitySection({
           <select
             aria-label="Species"
             className="tc-build__select"
-            value={isCustomSpecies ? CUSTOM_OPTION_VALUE : (matchedSpecies?.id ?? CUSTOM_OPTION_VALUE)}
+            value={isCustomSpecies ? CUSTOM_OPTION_VALUE : (matchedSpecies?.id ?? '')}
             onChange={(e) => handleSpeciesSelect(e.target.value)}
           >
+            <option value="">Select Species...</option>
             <optgroup label="PHB 2024">
               {filteredSpecies.srd.map((s) => (
                 <option key={s.id} value={s.id}>
@@ -230,9 +241,10 @@ export function IdentitySection({
           <select
             aria-label="Background"
             className="tc-build__select"
-            value={isCustomBackground ? CUSTOM_OPTION_VALUE : (matchedBackground?.id ?? CUSTOM_OPTION_VALUE)}
+            value={isCustomBackground ? CUSTOM_OPTION_VALUE : (matchedBackground?.id ?? '')}
             onChange={(e) => handleBackgroundSelect(e.target.value)}
           >
+            <option value="">Select Background...</option>
             <optgroup label="PHB 2024">
               {filteredBackgrounds.srd.map((b) => (
                 <option key={b.id} value={b.id}>

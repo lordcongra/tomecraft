@@ -5,6 +5,7 @@ import {
   applySpeciesToCharacter,
   applySubclassToCharacter,
   createFeatEntry,
+  removeClassFromCharacter,
 } from '@/features/build/buildUtils';
 import type { HomebrewPack } from '@/types';
 import {
@@ -120,7 +121,9 @@ describe('buildUtils', () => {
   });
 
   it('applies subclass selection and creates feat entry with catalog modifiers', () => {
-    const base = createBlankCharacter();
+    const classCatalog = resolveClassCatalog([]);
+    const fighter = classCatalog.find((c) => c.id === 'fighter')!;
+    const base = addClassToCharacter(createBlankCharacter(), fighter);
     const subclasses = resolveSubclassCatalog([], 'fighter');
     const champion = subclasses.find((s) => s.id === 'champion')!;
     const withSub = applySubclassToCharacter(base, 'fighter', champion);
@@ -215,5 +218,79 @@ describe('buildUtils', () => {
     const reapplied = applySpeciesToCharacter(applied, species);
     expect(reapplied.spells).toHaveLength(2);
     expect(reapplied.proficientSkills.filter((s) => s === 'acrobatics')).toHaveLength(1);
+  });
+
+  it('creates a blank level-0 character with neutral defaults and resolves stats cleanly', () => {
+    const blank = createBlankCharacter();
+    expect(blank.species).toBe('');
+    expect(blank.background).toBe('');
+    expect(blank.classes).toEqual([]);
+    expect(blank.resources).toEqual([]);
+    expect(blank.proficientSkills).toEqual([]);
+    expect(blank.savingThrowProficiencies).toEqual([]);
+    expect(blank.weaponMasteries).toEqual([]);
+    expect(blank.baseAbilities).toEqual({ str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 });
+    expect(blank.abilityBonuses).toEqual({ str: 0, dex: 0, con: 0, int: 0, wis: 0, cha: 0 });
+    expect(blank.hp).toEqual({ current: 10, max: 10, temp: 0 });
+    expect(blank.heroicInspiration).toBe(false);
+
+    const stats = resolveCharacterStats(blank);
+    expect(stats.totalLevel).toBe(0);
+    expect(stats.proficiencyBonus).toBe(2);
+    expect(Number.isNaN(stats.ac)).toBe(false);
+    expect(stats.maxHp).toBe(10);
+  });
+
+  it('removes a class along with its resources, subclass modifiers, and saves', () => {
+    const classCatalog = resolveClassCatalog([SAMPLE_PACK]);
+    const subclassCatalog = resolveSubclassCatalog([SAMPLE_PACK], 'fighter');
+    const fighter = classCatalog.find((c) => c.id === 'fighter')!;
+    const champion = subclassCatalog.find((s) => s.id === 'champion')!;
+
+    let char = addClassToCharacter(createBlankCharacter(), fighter);
+    char = applySubclassToCharacter(char, 'fighter', champion);
+    // Ensure a subclass-tagged modifier is present alongside class resource pools
+    char = {
+      ...char,
+      customModifiers: [
+        ...char.customModifiers,
+        {
+          id: 'subclass-test-mod',
+          sourceId: 'subclass:fighter',
+          sourceLabel: 'Champion',
+          target: 'initiative',
+          value: 2,
+          stacking: 'stack',
+        },
+      ],
+    };
+
+    expect(char.resources.some((r) => r.id === 'second-wind')).toBe(true);
+    expect(char.resources.some((r) => r.id === 'action-surge')).toBe(true);
+    expect(char.savingThrowProficiencies).toEqual(['str', 'con']);
+
+    const cleared = removeClassFromCharacter(char, 'fighter', classCatalog, subclassCatalog);
+    expect(cleared.classes).toEqual([]);
+    expect(cleared.resources.some((r) => r.id === 'second-wind')).toBe(false);
+    expect(cleared.resources.some((r) => r.id === 'action-surge')).toBe(false);
+    expect(cleared.customModifiers.some((m) => m.sourceId === 'subclass:fighter')).toBe(false);
+    expect(cleared.savingThrowProficiencies).toEqual([]);
+  });
+
+  it('recomputes primary saving throws when removing the first class of a multiclass character', () => {
+    const classCatalog = resolveClassCatalog([SAMPLE_PACK]);
+    const subclassCatalog = resolveSubclassCatalog([SAMPLE_PACK]);
+    const fighter = classCatalog.find((c) => c.id === 'fighter')!;
+    const tactician = classCatalog.find((c) => c.id === 'hb-class')!;
+
+    let char = addClassToCharacter(createBlankCharacter(), fighter);
+    char = addClassToCharacter(char, tactician);
+    expect(char.savingThrowProficiencies).toEqual(['str', 'con']);
+
+    const afterRemove = removeClassFromCharacter(char, 'fighter', classCatalog, subclassCatalog);
+    expect(afterRemove.classes.map((c) => c.classId)).toEqual(['hb-class']);
+    expect(afterRemove.savingThrowProficiencies).toEqual(['int', 'wis']);
+    expect(afterRemove.resources.some((r) => r.id === 'tactics-dice')).toBe(true);
+    expect(afterRemove.resources.some((r) => r.id === 'second-wind')).toBe(false);
   });
 });

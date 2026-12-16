@@ -5,6 +5,7 @@ import {
   CUSTOM_OPTION_VALUE,
   addClassToCharacter,
   applySubclassToCharacter,
+  removeClassFromCharacter,
   splitCatalogBySource,
 } from '@/features/build/buildUtils';
 import type { Character, ClassLevel } from '@/types';
@@ -59,6 +60,11 @@ export function ClassProgressionSection({
   return (
     <Card title="2024 Classes & Levels">
       <div className="tc-build__list">
+        {character.classes.length === 0 && (
+          <p className="tc-build__hint">
+            No classes added yet. Select a class below and click Add Class to set your level, hit die, and saving throws.
+          </p>
+        )}
         {character.classes.map((cls) => {
           const matchingSubclasses = subclassCatalog.filter((s) => s.parentClassId === cls.classId);
           const groupedSubs = splitCatalogBySource(matchingSubclasses);
@@ -142,21 +148,18 @@ export function ClassProgressionSection({
                     onChange={(level) => handleUpdateClass(cls.classId, { level })}
                   />
 
-                  {character.classes.length > 1 && (
-                    <Button
-                      size="sm"
-                      variant="danger"
-                      onClick={() =>
-                        onUpdateCharacter({
-                          ...character,
-                          classes: character.classes.filter((c) => c.classId !== cls.classId),
-                        })
-                      }
-                      aria-label={`Remove ${cls.className}`}
-                    >
-                      <Trash2 size={14} aria-hidden="true" />
-                    </Button>
-                  )}
+                  <Button
+                    size="sm"
+                    variant="danger"
+                    onClick={() =>
+                      onUpdateCharacter(
+                        removeClassFromCharacter(character, cls.classId, classCatalog, subclassCatalog),
+                      )
+                    }
+                    aria-label={`Remove ${cls.className}`}
+                  >
+                    <Trash2 size={14} aria-hidden="true" />
+                  </Button>
                 </div>
               </div>
 
