@@ -96,7 +96,15 @@ export function detectActionEconomyFromProse(prose: string): ActionEconomy | und
   if (/\b(?:as\s+a|use\s+(?:a|your))\s+reaction\b/i.test(clean)) {
     return 'reaction';
   }
-  if (/\b(?:as\s+an|use\s+an)\s+action\b|\btake\s+the\s+[A-Za-z]+\s+action\b/i.test(clean)) {
+  if (/\b(?:as\s+an|use\s+an)\s+action\b/i.test(clean)) {
+    return 'action';
+  }
+  if (
+    /\btake\s+the\s+[A-Za-z]+\s+action\b/i.test(clean) &&
+    !/\btake\s+the\s+[A-Za-z]+\s+action\s+(?:even\s+(?:when|if|while)|when\s+you\s+have|while\s+you\s+have)\b/i.test(
+      clean,
+    )
+  ) {
     return 'action';
   }
   return undefined;
@@ -149,6 +157,9 @@ export function detectMechanicsFromProse(prose: string): DetectedMechanics {
     const againstClause = (match[2] ?? againstSplit?.[2])?.trim();
 
     if (/saving\s+throws?/i.test(targetPhrase)) {
+      if (/\b(?:using|with|made\s+with)\s+(?:that|the\s+chosen)\s+ability\b/i.test(targetPhrase)) {
+        continue;
+      }
       const abilitySaveMatch =
         /\b(strength|dexterity|constitution|intelligence|wisdom|charisma|str|dex|con|int|wis|cha)\b/i.exec(
           targetPhrase,

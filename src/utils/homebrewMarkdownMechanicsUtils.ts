@@ -101,17 +101,31 @@ export function extractChoicesFromProse(cleanProse: string): {
   const choices: TraitChoiceGrant[] = [];
   const summaries = new Set<string>();
 
+  const saveAdvMatch =
+    /\badvantage\s+on\s+saving\s+throws?\s+(?:using|with|made\s+with)\s+(?:that|the\s+chosen)\s+ability(?:\s+score)?(?:\s+(against\s+[^.;,]+))?/i.exec(
+      cleanProse,
+    );
+  const saveAdvNotes = saveAdvMatch?.[1]?.trim();
+
   const abilityColonMatch = /\bchoose\s+an\s+ability\s+score\s*:\s*([^.;]+)/i.exec(cleanProse);
   if (abilityColonMatch) {
     const options = splitListItems(abilityColonMatch[1])
       .map((item) => ABILITY_NAME_TO_KEY[item.toLowerCase()])
       .filter((k): k is AbilityKey => Boolean(k));
     choices.push({
-      kind: 'ability',
+      kind: saveAdvMatch ? 'save-advantage' : 'ability',
       count: 1,
       ...(options.length > 0 ? { options } : {}),
+      ...(saveAdvNotes ? { notes: saveAdvNotes } : {}),
     });
-    summaries.add('Choice: 1 Ability Score');
+    summaries.add(saveAdvMatch ? 'Choice: 1 Save Advantage' : 'Choice: 1 Ability Score');
+  } else if (saveAdvMatch && /\bchoose\s+(?:one|an)\s+ability\s+score\b/i.test(cleanProse)) {
+    choices.push({
+      kind: 'save-advantage',
+      count: 1,
+      ...(saveAdvNotes ? { notes: saveAdvNotes } : {}),
+    });
+    summaries.add('Choice: 1 Save Advantage');
   } else if (
     /\b(?:increase|choose)\s+(?:one|an)\s+ability\s+score\s+of\s+your\s+choice\b/i.test(cleanProse)
   ) {
@@ -224,7 +238,8 @@ export function extractResourceFromProse(cleanProse: string): {
       usesFormula = 'ability-mod';
       ability = ABILITY_NAME_TO_KEY[abModMatch[1].toLowerCase()];
     } else if (
-      /\buse\s+(?:this\s+trait|this\s+feature|it)\s+once\b/i.test(cleanProse)
+      /\buse\s+(?:this\s+trait|this\s+feature|it)\s+once\b/i.test(cleanProse) ||
+      /\bregain\s+(?:the\s+)?use\s+of\s+(?:this\s+trait|this\s+feature|it)\b/i.test(cleanProse)
     ) {
       usesFormula = '1';
     }

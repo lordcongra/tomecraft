@@ -50,13 +50,21 @@ export interface TraitSpellGrant {
   alwaysPrepared?: boolean;
 }
 
-export type TraitChoiceKind = 'ability' | 'skill' | 'tool' | 'language' | 'damage-type' | 'spell';
+export type TraitChoiceKind =
+  | 'ability'
+  | 'skill'
+  | 'tool'
+  | 'language'
+  | 'damage-type'
+  | 'spell'
+  | 'save-advantage';
 
 export interface TraitChoiceGrant {
   kind: TraitChoiceKind;
   count: number;
   options?: string[];
   proficiencyLevel?: 'proficiency' | 'expertise';
+  notes?: string;
 }
 
 export interface TraitResourceGrant {

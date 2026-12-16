@@ -322,6 +322,22 @@ export function GrantChoiceEditor({
                   }}
                 />
               </label>
+              {choice.kind === 'save-advantage' && (
+                <label className="tc-homebrew__stack" style={{ gap: 4 }}>
+                  <span className="tc-homebrew__label">Condition / Notes (optional)</span>
+                  <input
+                    aria-label={`Choice ${idx + 1} notes`}
+                    placeholder="e.g. against spells and other magical effects"
+                    className="tc-homebrew__input"
+                    value={choice.notes ?? ''}
+                    onChange={(e) =>
+                      updateChoice(idx, {
+                        notes: e.target.value.trim() ? e.target.value : undefined,
+                      })
+                    }
+                  />
+                </label>
+              )}
             </div>
           </div>
         ))}

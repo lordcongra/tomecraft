@@ -1,7 +1,8 @@
-import type { Modifier, Spell } from '@/types';
+import type { Modifier, ResourcePool, Spell, TraitResourceGrant } from '@/types';
 import { SRD_SPELLS } from '@/data';
 import { detectMechanicsFromProse } from '@/utils/homebrewMarkdownMechanics';
 import { parseModifierRules } from '@/utils/modifierParser';
+import type { ResolvedCharacterStats } from '@/utils/statResolver';
 
 export function collectSkillGrantsFromProse(
   prose: string | undefined,
@@ -67,5 +68,31 @@ export function resolveInnateSpell(spellName: string): Spell {
     prepared: true,
     alwaysPrepared: true,
     description: 'Innate spell granted by species trait.',
+  };
+}
+
+export function buildSpeciesResourcePool(
+  id: string,
+  name: string,
+  sourceLabel: string,
+  resource: TraitResourceGrant,
+  stats: ResolvedCharacterStats,
+): ResourcePool {
+  let max = 1;
+  if (resource.usesFormula === 'pb') {
+    max = stats.proficiencyBonus;
+  } else if (resource.usesFormula === '2x-pb') {
+    max = stats.proficiencyBonus * 2;
+  } else if (resource.usesFormula === 'ability-mod') {
+    const mod = resource.ability ? stats.abilities[resource.ability].modifier : 1;
+    max = Math.max(1, mod);
+  }
+  return {
+    id,
+    name,
+    current: max,
+    max,
+    resetOn: resource.recharge === 'short' ? 'short-rest' : 'long-rest',
+    sourceLabel,
   };
 }

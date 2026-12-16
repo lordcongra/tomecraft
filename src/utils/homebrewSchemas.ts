@@ -30,10 +30,11 @@ export const TraitSpellGrantSchema: z.ZodType<TraitSpellGrant> = z.object({
 });
 
 export const TraitChoiceGrantSchema: z.ZodType<TraitChoiceGrant> = z.object({
-  kind: z.enum(['ability', 'skill', 'tool', 'language', 'damage-type', 'spell']),
+  kind: z.enum(['ability', 'skill', 'tool', 'language', 'damage-type', 'spell', 'save-advantage']),
   count: z.number().int().min(1),
   options: z.array(z.string()).optional(),
   proficiencyLevel: z.enum(['proficiency', 'expertise']).optional(),
+  notes: z.string().optional(),
 });
 
 export const TraitResourceGrantSchema: z.ZodType<TraitResourceGrant> = z.object({

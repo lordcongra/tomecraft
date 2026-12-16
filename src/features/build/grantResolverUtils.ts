@@ -1,4 +1,5 @@
 import { replaceTaggedModifiers } from '@/features/build/classUtils';
+export { parseResolvedTokensToInput } from '@/features/build/grantResolverHelpers';
 import type {
   AbilityKey,
   Character,
@@ -159,57 +160,6 @@ export function getPendingGrantSources(
   );
 }
 
-/**
- * Parse existing resolvedChoices tokens back into a GrantResolutionInput for editing.
- */
-export function parseResolvedTokensToInput(
-  source: GrantSource,
-  tokens: readonly string[] | undefined,
-): GrantResolutionInput {
-  const spellsByGrantIndex: Record<number, string[]> = {};
-  const choicesByIndex: Record<number, string[]> = {};
-  let spellcastingAbility: 'int' | 'wis' | 'cha' | undefined;
-
-  if (!tokens) {
-    return { spellsByGrantIndex, choicesByIndex };
-  }
-
-  const spellTokens = tokens.filter((t) => t.startsWith('spell:')).map((t) => t.slice('spell:'.length));
-  let spellCursor = 0;
-  source.spellGrants.forEach((grant, idx) => {
-    const count = grant.count ?? 1;
-    spellsByGrantIndex[idx] = spellTokens.slice(spellCursor, spellCursor + count);
-    spellCursor += count;
-  });
-
-  const abilityToken = tokens.find((t) => t.startsWith('spellcastingAbility:'));
-  if (abilityToken) {
-    const val = abilityToken.slice('spellcastingAbility:'.length);
-    if (val === 'int' || val === 'wis' || val === 'cha') {
-      spellcastingAbility = val;
-    }
-  }
-
-  const choiceTokens = tokens.filter(
-    (t) =>
-      t.startsWith('ability:') ||
-      t.startsWith('skill:') ||
-      t.startsWith('expertise:') ||
-      t.startsWith('choice:'),
-  );
-  let choiceCursor = 0;
-  source.choices.forEach((choice, idx) => {
-    const slice = choiceTokens.slice(choiceCursor, choiceCursor + choice.count);
-    choicesByIndex[idx] = slice.map((t) => {
-      const parts = t.split(':');
-      return parts[parts.length - 1];
-    });
-    choiceCursor += choice.count;
-  });
-
-  return { spellsByGrantIndex, spellcastingAbility, choicesByIndex };
-}
-
 function getOtherSourcesTokenSet(character: Character, excludeSourceKey: string): Set<string> {
   const set = new Set<string>();
   const map = character.resolvedChoices ?? {};
@@ -339,6 +289,7 @@ export function applyGrantResolution(
   );
 
   const abilityCounts = new Map<AbilityKey, number>();
+  const saveAdvMap = new Map<AbilityKey, string | undefined>();
 
   source.choices.forEach((choice, idx) => {
     const picks = input.choicesByIndex[idx] ?? [];
@@ -351,6 +302,12 @@ export function applyGrantResolution(
           if (source.featId === 'resilient') {
             saveSet.add(key);
           }
+        }
+      } else if (choice.kind === 'save-advantage') {
+        const key = pick as AbilityKey;
+        if (ABILITY_KEYS.includes(key)) {
+          nextTokens.push(`choice:save-advantage:${key}`);
+          saveAdvMap.set(key, choice.notes);
         }
       } else if (choice.kind === 'skill') {
         if (choice.proficiencyLevel === 'expertise') {
@@ -375,6 +332,17 @@ export function applyGrantResolution(
       target: `ability.${ability}`,
       value: count,
       stacking: 'stack',
+    });
+  }
+  for (const [ability, notes] of saveAdvMap.entries()) {
+    grantModifiers.push({
+      id: `grant-${source.sourceKey}-save-adv-${ability}`,
+      sourceId: `grant:${source.sourceKey}`,
+      sourceLabel: source.label,
+      target: `save.${ability}`,
+      value: 0,
+      stacking: 'advantage',
+      ...(notes ? { notes } : {}),
     });
   }
 

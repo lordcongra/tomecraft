@@ -354,6 +354,7 @@ describe('buildUtils', () => {
               description: 'Proficiency in Acrobatics.',
               repeatable: true,
               modifiers: [],
+              resource: { usesFormula: 'pb', recharge: 'long' },
               subTraits: [
                 {
                   id: 'trait-intuitive-acrobat-0-sub-0',
@@ -363,6 +364,7 @@ describe('buildUtils', () => {
                   modifiers: [{ id: 'stunt-init', sourceId: 'trait-intuitive-acrobat-0-sub-0', sourceLabel: 'Stunt Expert', target: 'initiative', value: 2, stacking: 'stack' }],
                   grantedSpells: ['Disguise Self'],
                   choices: [{ kind: 'skill', count: 1, proficiencyLevel: 'proficiency' }],
+                  resource: { usesFormula: '1', recharge: 'long' },
                 },
               ],
             },
@@ -381,10 +383,14 @@ describe('buildUtils', () => {
     expect(resolveCharacterStats(atRank1).initiative).toBe(baseInit);
     expect(atRank1.spells.some((s) => s.name === 'Disguise Self')).toBe(false);
     expect(collectCharacterGrantSources(atRank1, [], speciesCatalog)).toHaveLength(0);
+    expect(atRank1.resources).toHaveLength(1);
+    expect(atRank1.resources[0]).toMatchObject({ max: 2, resetOn: 'long-rest' });
 
     const atRank2 = setSpeciesTraitRank(atRank1, wechselkind, 'trait-intuitive-acrobat-0', 2);
     expect(resolveCharacterStats(atRank2).initiative).toBe(baseInit + 2);
     expect(atRank2.spells.some((s) => s.name === 'Disguise Self')).toBe(true);
+    expect(atRank2.resources).toHaveLength(2);
+    expect(atRank2.resources[1]).toMatchObject({ name: 'Stunt Expert', max: 1, resetOn: 'long-rest' });
     const sourcesAtRank2 = collectCharacterGrantSources(atRank2, [], speciesCatalog);
     expect(sourcesAtRank2).toHaveLength(1);
     expect(sourcesAtRank2[0].choices).toHaveLength(1);

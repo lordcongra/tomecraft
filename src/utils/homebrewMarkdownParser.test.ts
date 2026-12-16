@@ -353,4 +353,29 @@ You can use larger allies for concealment.
     expect(savvy.suggestedShorthand).toContain('advantage skill.arcana');
     expect(savvy.modifiers.length).toBeGreaterThanOrEqual(2);
   });
+
+  it('parses choice-backed save-advantage (Magical Fortification), passive Hide rules (Creature Cover), and 1/Long Rest (Stunt Expert)', () => {
+    const fortification = detectMechanicsFromProse(
+      'Choose an ability score: Intelligence, Wisdom, or Charisma. You have advantage on saving throws using that ability score against spells and other magical effects.',
+    );
+    expect(fortification.choices).toEqual([
+      {
+        kind: 'save-advantage',
+        count: 1,
+        options: ['int', 'wis', 'cha'],
+        notes: 'against spells and other magical effects',
+      },
+    ]);
+    expect(fortification.suggestedShorthand).not.toContain('advantage all saves');
+
+    const subtleCover = detectMechanicsFromProse(
+      'You can take the Hide action even when you have only Half Cover from an ally.',
+    );
+    expect(subtleCover.actionEconomy).toBeUndefined();
+
+    const stuntExpert = detectMechanicsFromProse(
+      'When you fail an Acrobatics check, you can reroll it. You regain the use of this feature when you finish a Long Rest.',
+    );
+    expect(stuntExpert.resource).toEqual({ usesFormula: '1', recharge: 'long' });
+  });
 });

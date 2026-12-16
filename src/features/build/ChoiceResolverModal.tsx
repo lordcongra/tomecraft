@@ -287,6 +287,42 @@ export function ChoiceResolverModal({
             );
           }
 
+          if (choice.kind === 'save-advantage') {
+            const options = choice.options ?? [...ABILITY_KEYS];
+            return (
+              <div key={`ch-${idx}`} className="tc-build__choice-block">
+                <div className="tc-build__row-top">
+                  <span className="tc-build__label">
+                    Choose {choice.count > 1 ? `${choice.count} ` : ''}Saving Throw Advantage
+                  </span>
+                  <div className="tc-build__row-info">
+                    {choice.notes && <Badge tone="neutral">{choice.notes}</Badge>}
+                    <Badge tone={selected.length === choice.count ? 'success' : 'warning'}>
+                      {selected.length} / {choice.count}
+                    </Badge>
+                  </div>
+                </div>
+                <div className="tc-build__pills">
+                  {options.map((ab) => {
+                    const active = selected.includes(ab);
+                    const disabled = !active && choice.count > 1 && selected.length >= choice.count;
+                    return (
+                      <Button
+                        key={ab}
+                        size="sm"
+                        variant={active ? 'primary' : 'ghost'}
+                        disabled={disabled}
+                        onClick={() => toggleChoiceOption(idx, ab, choice.count)}
+                      >
+                        {ab.toUpperCase()} Saves
+                      </Button>
+                    );
+                  })}
+                </div>
+              </div>
+            );
+          }
+
           if (choice.kind === 'skill') {
             const options = choice.options ?? ALL_SKILL_SLUGS;
             const levelLabel = choice.proficiencyLevel === 'expertise' ? 'Expertise' : 'Proficiency';

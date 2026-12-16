@@ -264,4 +264,70 @@ describe('grantResolverUtils', () => {
     expect(featSources[0].choices[0].options).toEqual(['int', 'wis', 'cha']);
     expect(featSources[1].choices[0].options).toEqual(['str', 'dex', 'con', 'int', 'wis', 'cha']);
   });
+
+  it('resolves save-advantage choices into save.<ability> advantage modifiers with notes', () => {
+    const pack: HomebrewPack = {
+      id: 'hb-fort-pack',
+      name: 'Fortification Pack',
+      version: '1.0.0',
+      author: 'DM',
+      ruleset: '2024',
+      createdAt: '2026-01-01T00:00:00Z',
+      updatedAt: '2026-01-01T00:00:00Z',
+      entries: [
+        {
+          id: 'hb-wechselkind',
+          kind: 'species',
+          name: 'Wechselkind',
+          speed: 30,
+          size: 'Small',
+          traits: ['Magical Fortification'],
+          traitDetails: [
+            {
+              id: 'mag-fort',
+              name: 'Magical Fortification',
+              category: 'combat',
+              description: 'Choose INT, WIS, or CHA for save advantage against spells.',
+              modifiers: [],
+              choices: [
+                {
+                  kind: 'save-advantage',
+                  count: 1,
+                  options: ['int', 'wis', 'cha'],
+                  notes: 'against spells and other magical effects',
+                },
+              ],
+            },
+          ],
+          modifiers: [],
+        },
+      ],
+    };
+
+    const hbSpecies = resolveSpeciesCatalog([pack]);
+    const char = { ...createBlankCharacter(), species: 'Wechselkind' };
+    const [source] = collectCharacterGrantSources(char, featCatalog, hbSpecies);
+    expect(isGrantSourceResolved(char, source)).toBe(false);
+
+    const updated = applyGrantResolution(
+      char,
+      source,
+      { spellsByGrantIndex: {}, choicesByIndex: { 0: ['wis'] } },
+      spellCatalog,
+    );
+    expect(isGrantSourceResolved(updated, source)).toBe(true);
+    expect(parseResolvedTokensToInput(source, updated.resolvedChoices?.[source.sourceKey]).choicesByIndex[0]).toEqual([
+      'wis',
+    ]);
+    expect(updated.customModifiers).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          target: 'save.wis',
+          stacking: 'advantage',
+          value: 0,
+          notes: 'against spells and other magical effects',
+        }),
+      ]),
+    );
+  });
 });

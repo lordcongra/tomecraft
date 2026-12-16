@@ -4,13 +4,16 @@ import type {
   FeatCategory,
   FeatEntry,
   Modifier,
+  ResourcePool,
 } from '@/types';
 import { replaceTaggedModifiers } from '@/features/build/classUtils';
 import {
+  buildSpeciesResourcePool,
   collectSkillGrantsFromModifiers,
   collectSkillGrantsFromProse,
   resolveInnateSpell,
 } from '@/features/build/speciesApplyUtils';
+import { resolveCharacterStats } from '@/utils/statResolver';
 import { buildBackgroundAsiBonuses, type BackgroundAsiChoice } from '@/utils/adapter2014';
 import type {
   CatalogBackground,
@@ -96,6 +99,8 @@ export function applySpeciesToCharacter(character: Character, species: CatalogSp
   const proficientSet = new Set(character.proficientSkills);
   const expertiseSet = new Set(character.expertiseSkills);
   const grantedSpellNames: string[] = [];
+  const speciesResources: ResourcePool[] = [];
+  const stats = resolveCharacterStats(character);
 
   if (species.speed !== 30) {
     speciesMods.push({
@@ -136,6 +141,17 @@ export function applySpeciesToCharacter(character: Character, species: CatalogSp
       if (trait.grantedSpells) {
         grantedSpellNames.push(...trait.grantedSpells);
       }
+      if (trait.resource) {
+        speciesResources.push(
+          buildSpeciesResourcePool(
+            `species-res-${species.id}-${trait.id}`,
+            trait.name,
+            `${species.name}: ${trait.name}`,
+            trait.resource,
+            stats,
+          ),
+        );
+      }
 
       if (trait.subTraits) {
         const traitRank = nextTraitRanks?.[trait.id] ?? 1;
@@ -156,6 +172,17 @@ export function applySpeciesToCharacter(character: Character, species: CatalogSp
           collectSkillGrantsFromProse(sub.description, proficientSet, expertiseSet);
           if (sub.grantedSpells) {
             grantedSpellNames.push(...sub.grantedSpells);
+          }
+          if (sub.resource) {
+            speciesResources.push(
+              buildSpeciesResourcePool(
+                `species-res-${species.id}-${trait.id}-${sub.id}`,
+                sub.name,
+                `${species.name}: ${sub.name}`,
+                sub.resource,
+                stats,
+              ),
+            );
           }
         }
       }
@@ -187,6 +214,10 @@ export function applySpeciesToCharacter(character: Character, species: CatalogSp
     proficientSkills: [...proficientSet],
     expertiseSkills: [...expertiseSet],
     spells: nextSpells,
+    resources: [
+      ...character.resources.filter((r) => !r.id.startsWith('species-res-')),
+      ...speciesResources,
+    ],
     customModifiers: replaceTaggedModifiers(character.customModifiers, 'species', speciesMods),
   };
 }
@@ -199,6 +230,7 @@ export function applyCustomSpeciesToCharacter(character: Character, speciesName:
     ...character,
     species: speciesName,
     speciesTraitRanks: undefined,
+    resources: character.resources.filter((r) => !r.id.startsWith('species-res-')),
     customModifiers: replaceTaggedModifiers(character.customModifiers, 'species', []),
   };
 }

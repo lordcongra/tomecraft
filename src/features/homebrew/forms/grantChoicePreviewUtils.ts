@@ -12,6 +12,7 @@ export const SPELLCASTING_CLASS_OPTIONS = SRD_CLASSES.filter((cls) =>
 
 export const CHOICE_KIND_OPTIONS: ReadonlyArray<{ value: TraitChoiceKind; label: string }> = [
   { value: 'ability', label: 'Ability Score' },
+  { value: 'save-advantage', label: 'Save Advantage' },
   { value: 'skill', label: 'Skill' },
   { value: 'tool', label: 'Tool' },
   { value: 'language', label: 'Language' },
@@ -93,8 +94,9 @@ export function formatChoiceGrantPreview(choice: TraitChoiceGrant): string {
     choice.options && choice.options.length > 0
       ? ` from [${choice.options.join(', ')}]`
       : '';
+  const notesLabel = choice.notes ? ` (${choice.notes})` : '';
 
-  return `Choose ${choice.count} ${plural}${profLabel}${optionsLabel}`;
+  return `Choose ${choice.count} ${plural}${profLabel}${optionsLabel}${notesLabel}`;
 }
 
 export function formatGrantChoicePreview(
