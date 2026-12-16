@@ -1,7 +1,12 @@
-import { Button, NumberSpinner } from '@/components/ui';
+import { Button } from '@/components/ui';
 import { SRD_CLASSES } from '@/data';
-import { SpeciesTraitEditor } from '@/features/homebrew/forms/SpeciesTraitEditor';
-import type { AbilityKey, FeatCategory, SpeciesTraitDetail } from '@/types';
+import {
+  SpeciesAuthorFields,
+  type SpeciesDraft,
+} from '@/features/homebrew/forms/SpeciesAuthorFields';
+import type { AbilityKey, FeatCategory } from '@/types';
+
+export { SpeciesAuthorFields, type SpeciesDraft };
 
 const ABILITIES: ReadonlyArray<AbilityKey> = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
 const FEAT_CATEGORIES: ReadonlyArray<{ value: FeatCategory; label: string }> = [
@@ -10,15 +15,6 @@ const FEAT_CATEGORIES: ReadonlyArray<{ value: FeatCategory; label: string }> = [
   { value: 'fighting-style', label: 'Fighting Style' },
   { value: 'epic-boon', label: 'Epic Boon' },
 ];
-
-export interface SpeciesDraft {
-  creatureType: string;
-  speed: number;
-  size: 'Small' | 'Medium' | 'Small or Medium';
-  darkvision: number;
-  traitsText: string;
-  traitDetails: SpeciesTraitDetail[];
-}
 
 export interface BackgroundDraft {
   abilityOptions: AbilityKey[];
@@ -59,82 +55,6 @@ export function FeatAuthorFields({
         ))}
       </select>
     </label>
-  );
-}
-
-export function SpeciesAuthorFields({
-  draft,
-  onChange,
-}: {
-  draft: SpeciesDraft;
-  onChange: (next: SpeciesDraft) => void;
-}) {
-  return (
-    <div className="tc-homebrew__stack">
-      <div className="tc-homebrew__field-grid">
-        <label className="tc-homebrew__stack" style={{ gap: 4 }}>
-          <span className="tc-homebrew__label">Creature Type</span>
-          <input
-            aria-label="Workshop species creature type"
-            placeholder="e.g. Humanoid, Fey"
-            className="tc-homebrew__input"
-            value={draft.creatureType}
-            onChange={(e) => onChange({ ...draft, creatureType: e.target.value })}
-          />
-        </label>
-        <label className="tc-homebrew__stack" style={{ gap: 4 }}>
-          <span className="tc-homebrew__label">Walk Speed (ft)</span>
-          <NumberSpinner
-            ariaLabel="Workshop species speed"
-            min={5}
-            max={120}
-            step={5}
-            value={draft.speed}
-            onChange={(speed) => onChange({ ...draft, speed })}
-          />
-        </label>
-        <label className="tc-homebrew__stack" style={{ gap: 4 }}>
-          <span className="tc-homebrew__label">Size</span>
-          <select
-            aria-label="Workshop species size"
-            className="tc-homebrew__select"
-            value={draft.size}
-            onChange={(e) =>
-              onChange({ ...draft, size: e.target.value as SpeciesDraft['size'] })
-            }
-          >
-            <option value="Medium">Medium</option>
-            <option value="Small">Small</option>
-            <option value="Small or Medium">Small or Medium</option>
-          </select>
-        </label>
-        <label className="tc-homebrew__stack" style={{ gap: 4 }}>
-          <span className="tc-homebrew__label">Darkvision (ft)</span>
-          <NumberSpinner
-            ariaLabel="Workshop species darkvision"
-            min={0}
-            max={120}
-            step={30}
-            value={draft.darkvision}
-            onChange={(darkvision) => onChange({ ...draft, darkvision })}
-          />
-        </label>
-      </div>
-      <label className="tc-homebrew__stack" style={{ gap: 4 }}>
-        <span className="tc-homebrew__label">Traits (comma-separated)</span>
-        <input
-          aria-label="Workshop species traits"
-          placeholder="e.g. Fey Ancestry, Keen Senses, Trance"
-          className="tc-homebrew__input"
-          value={draft.traitsText}
-          onChange={(e) => onChange({ ...draft, traitsText: e.target.value })}
-        />
-      </label>
-      <SpeciesTraitEditor
-        traits={draft.traitDetails}
-        onChange={(traitDetails) => onChange({ ...draft, traitDetails })}
-      />
-    </div>
   );
 }
 

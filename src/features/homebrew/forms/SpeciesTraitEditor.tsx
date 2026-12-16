@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { Plus, Trash2 } from 'lucide-react';
+import { FileText, Plus, Trash2 } from 'lucide-react';
 import { Badge, Button } from '@/components/ui';
+import { getTraitMetadataBadges } from '@/features/homebrew/workshopImportUtils';
 import type { ActionEconomy, SpeciesSubTrait, SpeciesTraitCategory, SpeciesTraitDetail } from '@/types';
 import { parseModifierRules } from '@/utils/modifierParser';
 
@@ -22,9 +23,10 @@ const ACTION_ECONOMY_OPTIONS: ReadonlyArray<{ value: ActionEconomy | ''; label: 
 export interface SpeciesTraitEditorProps {
   traits: SpeciesTraitDetail[];
   onChange: (next: SpeciesTraitDetail[]) => void;
+  onParseMarkdown?: (trait: SpeciesTraitDetail) => void;
 }
 
-export function SpeciesTraitEditor({ traits, onChange }: SpeciesTraitEditorProps) {
+export function SpeciesTraitEditor({ traits, onChange, onParseMarkdown }: SpeciesTraitEditorProps) {
   const [newName, setNewName] = useState('');
   const [newCategory, setNewCategory] = useState<SpeciesTraitCategory>('combat');
   const [newDescription, setNewDescription] = useState('');
@@ -163,7 +165,16 @@ export function SpeciesTraitEditor({ traits, onChange }: SpeciesTraitEditorProps
               <Badge tone="primary">{cat.label} Traits</Badge>
               <span className="tc-homebrew__muted">{groupTraits.length}</span>
             </div>
-            {groupTraits.map((trait) => (
+            {groupTraits.map((trait) => {
+              const metadataBadges = getTraitMetadataBadges(trait);
+              const spellGrantNames = new Set(
+                (trait.spellGrants ?? []).map((g) => g.spellName?.toLowerCase()).filter(Boolean),
+              );
+              const legacySpells = (trait.grantedSpells ?? []).filter(
+                (s) => !spellGrantNames.has(s.toLowerCase()),
+              );
+
+              return (
               <div
                 key={trait.id}
                 className="tc-homebrew__row"
@@ -229,11 +240,16 @@ export function SpeciesTraitEditor({ traits, onChange }: SpeciesTraitEditorProps
                   placeholder="Trait description..."
                   onChange={(e) => handleUpdateTrait(trait.id, { description: e.target.value })}
                 />
-                {trait.grantedSpells && trait.grantedSpells.length > 0 && (
-                  <div className="tc-homebrew__actions">
-                    {trait.grantedSpells.map((spell) => (
+                {(legacySpells.length > 0 || metadataBadges.length > 0) && (
+                  <div className="tc-homebrew__pills">
+                    {legacySpells.map((spell) => (
                       <Badge key={spell} tone="primary">
                         Spell: {spell}
+                      </Badge>
+                    ))}
+                    {metadataBadges.map((b) => (
+                      <Badge key={b.key} tone={b.tone}>
+                        {b.label}
                       </Badge>
                     ))}
                   </div>
@@ -310,9 +326,20 @@ export function SpeciesTraitEditor({ traits, onChange }: SpeciesTraitEditorProps
                     <Plus size={14} aria-hidden="true" />
                     <span>Add Sub-Trait</span>
                   </Button>
+                  {onParseMarkdown && (
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => onParseMarkdown(trait)}
+                    >
+                      <FileText size={14} aria-hidden="true" />
+                      <span>Parse Markdown</span>
+                    </Button>
+                  )}
                 </div>
               </div>
-            ))}
+              );
+            })}
           </div>
         );
       })}

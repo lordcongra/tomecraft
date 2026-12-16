@@ -342,7 +342,11 @@ export function WorkshopEntryAuthor({
         {kind === 'item' && <ItemAuthorFields draft={itemDraft} onChange={setItemDraft} />}
         {kind === 'feat' && <FeatAuthorFields category={featCategory} onChange={setFeatCategory} />}
         {kind === 'species' && (
-          <SpeciesAuthorFields draft={speciesDraft} onChange={setSpeciesDraft} />
+          <SpeciesAuthorFields
+            draft={speciesDraft}
+            onChange={setSpeciesDraft}
+            onImportShorthand={onImportShorthand}
+          />
         )}
         {kind === 'background' && (
           <BackgroundAuthorFields draft={backgroundDraft} onChange={setBackgroundDraft} />

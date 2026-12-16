@@ -1,3 +1,4 @@
+import type { BadgeTone } from '@/components/ui';
 import type { HomebrewEntryKind, SpeciesTraitCategory, SpeciesTraitDetail } from '@/types';
 import type { ParsedTraitBlock } from '@/utils/homebrewMarkdownParser';
 
@@ -92,4 +93,196 @@ export function inferCategoryFromLabel(label?: string): SpeciesTraitCategory {
   if (lower.includes('exploration')) return 'exploration';
   if (lower.includes('roleplaying') || lower.includes('social')) return 'roleplaying';
   return 'general';
+}
+
+export function isTraitEnriched(trait: SpeciesTraitDetail): boolean {
+  return (
+    trait.description.trim().length > 0 ||
+    trait.modifiers.length > 0 ||
+    (trait.subTraits?.length ?? 0) > 0 ||
+    (trait.grantedSpells?.length ?? 0) > 0 ||
+    (trait.spellGrants?.length ?? 0) > 0 ||
+    (trait.choices?.length ?? 0) > 0 ||
+    Boolean(trait.resource) ||
+    Boolean(trait.senses) ||
+    Boolean(trait.speeds) ||
+    Boolean(trait.creatureTypeOverride)
+  );
+}
+
+export interface TraitMetadataBadge {
+  key: string;
+  label: string;
+  tone: BadgeTone;
+}
+
+const CHOICE_KIND_LABELS: Record<string, string> = {
+  ability: 'Ability Score',
+  skill: 'Skill',
+  tool: 'Tool',
+  language: 'Language',
+  'damage-type': 'Damage Type',
+  spell: 'Spell',
+};
+
+export function getTraitMetadataBadges(
+  trait: Pick<
+    SpeciesTraitDetail,
+    | 'resource'
+    | 'spellGrants'
+    | 'choices'
+    | 'repeatable'
+    | 'senses'
+    | 'speeds'
+    | 'creatureTypeOverride'
+  >,
+): TraitMetadataBadge[] {
+  const badges: TraitMetadataBadge[] = [];
+
+  if (trait.resource) {
+    const usesMap: Record<string, string> = {
+      '1': '1',
+      pb: 'PB',
+      '2x-pb': '2x PB',
+      'ability-mod': trait.resource.ability
+        ? `${trait.resource.ability.toUpperCase()} Mod`
+        : 'Ability Mod',
+    };
+    const uses = usesMap[trait.resource.usesFormula] ?? trait.resource.usesFormula;
+    const recharge = trait.resource.recharge === 'short' ? 'Short Rest' : 'Long Rest';
+    badges.push({
+      key: 'resource',
+      label: `Resource: ${uses} / ${recharge}`,
+      tone: 'primary',
+    });
+  }
+
+  for (const [idx, grant] of (trait.spellGrants ?? []).entries()) {
+    if (grant.spellName) {
+      const lv = grant.unlockLevel && grant.unlockLevel > 1 ? ` (Lv ${grant.unlockLevel})` : '';
+      badges.push({
+        key: `spell-grant-${idx}`,
+        label: `Spell: ${grant.spellName}${lv}`,
+        tone: 'primary',
+      });
+    } else {
+      const countPrefix = grant.count && grant.count > 1 ? `${grant.count}x ` : '';
+      const listPrefix =
+        grant.spellList && grant.spellList.toLowerCase() !== 'any'
+          ? `${grant.spellList} `
+          : 'Any ';
+      const levelLabel =
+        grant.spellLevel === 0
+          ? 'Cantrip'
+          : grant.spellLevel
+            ? `Lv ${grant.spellLevel} Spell`
+            : 'Spell';
+      badges.push({
+        key: `spell-pool-${idx}`,
+        label: `Spell Pool: ${countPrefix}${listPrefix}${levelLabel}`,
+        tone: 'primary',
+      });
+    }
+  }
+
+  for (const [idx, choice] of (trait.choices ?? []).entries()) {
+    const countPrefix = choice.count > 1 ? `${choice.count}x ` : '';
+    const kindLabel = CHOICE_KIND_LABELS[choice.kind] ?? choice.kind;
+    badges.push({
+      key: `choice-${idx}`,
+      label: `Choice: ${countPrefix}${kindLabel}`,
+      tone: 'success',
+    });
+  }
+
+  if (trait.repeatable) {
+    badges.push({ key: 'repeatable', label: 'Repeatable', tone: 'warning' });
+  }
+
+  if (trait.creatureTypeOverride) {
+    badges.push({
+      key: 'creature-type',
+      label: `Type: ${trait.creatureTypeOverride}`,
+      tone: 'default',
+    });
+  }
+
+  if (trait.senses?.darkvision) {
+    badges.push({
+      key: 'sense-dv',
+      label: `Darkvision ${trait.senses.darkvision} ft.`,
+      tone: 'default',
+    });
+  }
+  if (trait.senses?.blindsight) {
+    badges.push({
+      key: 'sense-bs',
+      label: `Blindsight ${trait.senses.blindsight} ft.`,
+      tone: 'default',
+    });
+  }
+  if (trait.senses?.tremorsense) {
+    badges.push({
+      key: 'sense-ts',
+      label: `Tremorsense ${trait.senses.tremorsense} ft.`,
+      tone: 'default',
+    });
+  }
+
+  if (trait.speeds?.fly) {
+    badges.push({ key: 'speed-fly', label: `Fly ${trait.speeds.fly} ft.`, tone: 'default' });
+  }
+  if (trait.speeds?.swim) {
+    badges.push({ key: 'speed-swim', label: `Swim ${trait.speeds.swim} ft.`, tone: 'default' });
+  }
+  if (trait.speeds?.climb) {
+    badges.push({ key: 'speed-climb', label: `Climb ${trait.speeds.climb} ft.`, tone: 'default' });
+  }
+  if (trait.speeds?.walkDelta) {
+    badges.push({
+      key: 'speed-walk',
+      label: `Walk +${trait.speeds.walkDelta} ft.`,
+      tone: 'default',
+    });
+  }
+
+  return badges;
+}
+
+export function buildGuidedTraits(
+  traitsText: string,
+  traitDetails: SpeciesTraitDetail[],
+): SpeciesTraitDetail[] {
+  const names = traitsText
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+  const seen = new Set<string>();
+  const list: SpeciesTraitDetail[] = [];
+
+  for (const rawName of names) {
+    const key = rawName.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const existing = traitDetails.find((t) => t.name.toLowerCase() === key);
+    list.push(
+      existing ?? {
+        id: `trait-stub-${key.replace(/[^a-z0-9]+/g, '-')}`,
+        name: rawName,
+        category: 'general',
+        description: '',
+        modifiers: [],
+      },
+    );
+  }
+
+  for (const detail of traitDetails) {
+    const key = detail.name.toLowerCase();
+    if (!seen.has(key)) {
+      seen.add(key);
+      list.push(detail);
+    }
+  }
+
+  return list;
 }
