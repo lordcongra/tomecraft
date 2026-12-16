@@ -8,6 +8,7 @@ import { DiceTray } from '@/features/dice/DiceTray';
 import { HomebrewView } from '@/features/homebrew/HomebrewView';
 import { InventoryView } from '@/features/inventory/InventoryView';
 import { PlayView } from '@/features/play/PlayView';
+import { CharacterSidebar } from '@/features/sidebar/CharacterSidebar';
 import { SpellsView } from '@/features/spells/SpellsView';
 import { useCharacterStore } from '@/store/useCharacterStore';
 import { useUiStore, type AppView } from '@/store/useUiStore';
@@ -272,13 +273,16 @@ export default function App() {
         </nav>
       </header>
 
-      <main className="app-main">
-        {activeView === 'play' && <PlayView />}
-        {activeView === 'build' && <BuildView />}
-        {activeView === 'spells' && <SpellsView />}
-        {activeView === 'inventory' && <InventoryView />}
-        {activeView === 'homebrew' && <HomebrewView />}
-      </main>
+      <div className="app-body">
+        <CharacterSidebar />
+        <main className="app-main">
+          {activeView === 'play' && <PlayView />}
+          {activeView === 'build' && <BuildView />}
+          {activeView === 'spells' && <SpellsView />}
+          {activeView === 'inventory' && <InventoryView />}
+          {activeView === 'homebrew' && <HomebrewView />}
+        </main>
+      </div>
 
       <DiceTray />
     </div>

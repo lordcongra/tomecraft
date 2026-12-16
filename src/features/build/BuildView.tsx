@@ -5,6 +5,7 @@ import { createClassResourcePools, SRD_CLASSES, SRD_CLASS_MAP, SRD_WEAPON_MASTER
 import { useCharacterStore } from '@/store/useCharacterStore';
 import type { AbilityKey, Character, ClassLevel, FeatCategory } from '@/types';
 import { buildBackgroundAsiBonuses, type BackgroundAsiChoice } from '@/utils/adapter2014';
+import { createBlankCharacter } from '@/utils/characterFactory';
 import { deleteMediaAsset, saveMediaAsset } from '@/utils/mediaStorage';
 import { parseModifierRules } from '@/utils/modifierParser';
 import { ABILITY_KEYS, resolveCharacterStats } from '@/utils/statResolver';
@@ -35,36 +36,6 @@ function writeMap(map: Record<string, string>): void {
   } catch (err) {
     console.error('[BuildView] Failed to write portrait map:', err);
   }
-}
-
-function createBlankCharacter(): Character {
-  return {
-    id: `char-${Date.now().toString(36)}`,
-    name: 'New Adventurer',
-    species: 'Human',
-    background: 'Wayfarer',
-    classes: [{ classId: 'fighter', className: 'Fighter', level: 1, hitDie: 10, hitDiceUsed: 0 }],
-    baseAbilities: { str: 15, dex: 14, con: 13, int: 10, wis: 12, cha: 8 },
-    abilityBonuses: { str: 2, dex: 1, con: 0, int: 0, wis: 0, cha: 0 },
-    hp: { current: 12, max: 12, temp: 0 },
-    deathSaves: { successes: 0, failures: 0 },
-    heroicInspiration: true,
-    exhaustion: 0,
-    conditions: [],
-    proficientSkills: ['athletics', 'perception'],
-    expertiseSkills: [],
-    savingThrowProficiencies: ['str', 'con'],
-    weaponMasteries: ['sap'],
-    feats: [],
-    resources: createClassResourcePools('fighter'),
-    spellSlots: [],
-    spells: [],
-    inventory: [],
-    currency: { cp: 0, sp: 0, ep: 0, gp: 50, pp: 0 },
-    customModifiers: [],
-    notes: '',
-    updatedAt: new Date().toISOString(),
-  };
 }
 
 export function BuildView() {

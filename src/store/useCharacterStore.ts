@@ -1,50 +1,40 @@
 import { z } from 'zod';
 import { create } from 'zustand';
-import { createJSONStorage, devtools, persist, type StateStorage } from 'zustand/middleware';
+import { createJSONStorage, devtools, persist } from 'zustand/middleware';
 import type { Character, ExhaustionLevel, RestType, SpellSlotPool } from '@/types';
+import {
+  adjustResourcePool,
+  adjustSpellSlotLevel,
+  assignCharacterFolder,
+  computeDamageOutcome,
+  createSafeStorage,
+  removeCharacterFromState,
+  removeFolderFromState,
+  toggleConditionInList,
+  toggleItemAttunement,
+  upsertCharacterInList,
+} from '@/store/characterStoreHelpers';
 import { CharacterSchema, deserializeCharacter, serializeCharacter } from '@/utils/exportImport';
 import { applyRest, type RestOptions, type RestSummary } from '@/utils/restEngine';
+
+const CharacterFolderSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  collapsed: z.boolean(),
+});
 
 const CharacterPersistedSchema = z.object({
   characters: z.array(CharacterSchema),
   activeCharacterId: z.string().nullable(),
   pinnedActions: z.record(z.string(), z.array(z.string())),
+  folders: z.array(CharacterFolderSchema).default([]),
+  characterFolders: z.record(z.string(), z.string()).default({}),
 });
 
-function createSafeStorage<T>(key: string, schema: z.ZodType<T>): StateStorage {
-  return {
-    getItem: (name) => {
-      try {
-        if (typeof localStorage === 'undefined') return null;
-        const raw = localStorage.getItem(name);
-        if (!raw) return null;
-        const parsed = JSON.parse(raw) as { state?: unknown; version?: number };
-        const validated = schema.safeParse(parsed?.state);
-        if (!validated.success) {
-          console.error(`[Store] Hydrated state validation failed for ${key}:`, validated.error.issues);
-          return null;
-        }
-        return JSON.stringify({ state: validated.data, version: parsed?.version ?? 0 });
-      } catch (err) {
-        console.error(`[Store] Failed to read ${key} from localStorage:`, err);
-        return null;
-      }
-    },
-    setItem: (name, value) => {
-      try {
-        if (typeof localStorage !== 'undefined') localStorage.setItem(name, value);
-      } catch (err) {
-        console.error(`[Store] Failed to write ${key} to localStorage:`, err);
-      }
-    },
-    removeItem: (name) => {
-      try {
-        if (typeof localStorage !== 'undefined') localStorage.removeItem(name);
-      } catch (err) {
-        console.error(`[Store] Failed to remove ${key} from localStorage:`, err);
-      }
-    },
-  };
+export interface CharacterFolder {
+  id: string;
+  name: string;
+  collapsed: boolean;
 }
 
 export interface DamageResult {
@@ -57,12 +47,19 @@ export interface CharacterStoreState {
   characters: Character[];
   activeCharacterId: string | null;
   pinnedActions: Record<string, string[]>;
+  folders: CharacterFolder[];
+  characterFolders: Record<string, string>;
   pendingConcentrationDamage: number | null;
   lastRestSummary: RestSummary | null;
 
   setActiveCharacter: (id: string | null) => void;
   upsertCharacter: (character: Character) => void;
   deleteCharacter: (id: string) => void;
+  createFolder: (name: string) => string | null;
+  renameFolder: (folderId: string, name: string) => void;
+  deleteFolder: (folderId: string) => void;
+  toggleFolderCollapsed: (folderId: string) => void;
+  moveCharacterToFolder: (characterId: string, folderId: string | null) => void;
   importCharacterJson: (json: string) => { ok: true; id: string } | { ok: false; error: string };
   exportActiveCharacterJson: () => string | null;
 
@@ -105,6 +102,8 @@ export const useCharacterStore = create<CharacterStoreState>()(
         characters: [],
         activeCharacterId: null,
         pinnedActions: {},
+        folders: [],
+        characterFolders: {},
         pendingConcentrationDamage: null,
         lastRestSummary: null,
 
@@ -113,33 +112,72 @@ export const useCharacterStore = create<CharacterStoreState>()(
 
         upsertCharacter: (character) =>
           set(
-            (state) => {
-              const exists = state.characters.some((c) => c.id === character.id);
-              const nextChar = { ...character, updatedAt: new Date().toISOString() };
-              const characters = exists
-                ? state.characters.map((c) => (c.id === character.id ? nextChar : c))
-                : [...state.characters, nextChar];
-              return {
-                characters,
-                activeCharacterId: state.activeCharacterId ?? character.id,
-              };
-            },
+            (state) => upsertCharacterInList(state.characters, state.activeCharacterId, character),
             false,
             'character/upsert',
           ),
 
         deleteCharacter: (id) =>
           set(
-            (state) => {
-              const characters = state.characters.filter((c) => c.id !== id);
-              const activeCharacterId =
-                state.activeCharacterId === id ? (characters[0]?.id ?? null) : state.activeCharacterId;
-              const nextPinned = { ...state.pinnedActions };
-              delete nextPinned[id];
-              return { characters, activeCharacterId, pinnedActions: nextPinned };
-            },
+            (state) =>
+              removeCharacterFromState(
+                state.characters,
+                state.activeCharacterId,
+                state.pinnedActions,
+                state.characterFolders,
+                id,
+              ),
             false,
             'character/delete',
+          ),
+
+        createFolder: (name) => {
+          const trimmed = name.trim();
+          if (!trimmed) return null;
+          const id = `folder-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+          set(
+            (state) => ({ folders: [...state.folders, { id, name: trimmed, collapsed: false }] }),
+            false,
+            'character/createFolder',
+          );
+          return id;
+        },
+
+        renameFolder: (folderId, name) => {
+          const trimmed = name.trim();
+          if (!trimmed) return;
+          set(
+            (state) => ({
+              folders: state.folders.map((f) => (f.id === folderId ? { ...f, name: trimmed } : f)),
+            }),
+            false,
+            'character/renameFolder',
+          );
+        },
+
+        deleteFolder: (folderId) =>
+          set(
+            (state) => removeFolderFromState(state.folders, state.characterFolders, folderId),
+            false,
+            'character/deleteFolder',
+          ),
+
+        toggleFolderCollapsed: (folderId) =>
+          set(
+            (state) => ({
+              folders: state.folders.map((f) => (f.id === folderId ? { ...f, collapsed: !f.collapsed } : f)),
+            }),
+            false,
+            'character/toggleFolderCollapsed',
+          ),
+
+        moveCharacterToFolder: (characterId, folderId) =>
+          set(
+            (state) => ({
+              characterFolders: assignCharacterFolder(state.folders, state.characterFolders, characterId, folderId),
+            }),
+            false,
+            'character/moveCharacterToFolder',
           ),
 
         importCharacterJson: (json) => {
@@ -166,29 +204,18 @@ export const useCharacterStore = create<CharacterStoreState>()(
           if (!active || dmg === 0) {
             return { hpLost: 0, tempHpLost: 0, concentrationDc: null };
           }
-
-          const tempHpLost = Math.min(active.hp.temp, dmg);
-          const remaining = dmg - tempHpLost;
-          const nextHp = Math.max(0, active.hp.current - remaining);
-          const hpLost = active.hp.current - nextHp;
-          const concentrationDc = active.concentratingOn
-            ? Math.max(10, Math.floor(dmg / 2))
-            : null;
-
+          const { tempHpLost, nextHp, hpLost, concentrationDc } = computeDamageOutcome(active, dmg);
           set(
             (state) => ({
               characters: updateActive(state, (c) => ({
                 ...c,
                 hp: { ...c.hp, current: nextHp, temp: c.hp.temp - tempHpLost },
               })),
-              pendingConcentrationDamage: active.concentratingOn
-                ? dmg
-                : state.pendingConcentrationDamage,
+              pendingConcentrationDamage: active.concentratingOn ? dmg : state.pendingConcentrationDamage,
             }),
             false,
             'character/applyDamage',
           );
-
           return { hpLost, tempHpLost, concentrationDc };
         },
 
@@ -230,13 +257,10 @@ export const useCharacterStore = create<CharacterStoreState>()(
           if (!trimmed) return;
           set(
             (s) => ({
-              characters: updateActive(s, (c) => {
-                const exists = c.conditions.some((item) => item.toLowerCase() === trimmed.toLowerCase());
-                const conditions = exists
-                  ? c.conditions.filter((item) => item.toLowerCase() !== trimmed.toLowerCase())
-                  : [...c.conditions, trimmed];
-                return { ...c, conditions };
-              }),
+              characters: updateActive(s, (c) => ({
+                ...c,
+                conditions: toggleConditionInList(c.conditions, trimmed),
+              })),
             }),
             false,
             'character/toggleCondition',
@@ -311,17 +335,7 @@ export const useCharacterStore = create<CharacterStoreState>()(
 
         toggleAttuneItem: (itemId) =>
           set(
-            (s) => ({
-              characters: updateActive(s, (c) => {
-                const target = c.inventory.find((i) => i.id === itemId);
-                if (!target || !target.requiresAttunement) return c;
-                if (!target.attuned && c.inventory.filter((i) => i.attuned).length >= 3) return c;
-                return {
-                  ...c,
-                  inventory: c.inventory.map((item) => (item.id === itemId ? { ...item, attuned: !item.attuned } : item)),
-                };
-              }),
-            }),
+            (s) => ({ characters: updateActive(s, (c) => toggleItemAttunement(c, itemId)) }),
             false,
             'character/toggleAttuneItem',
           ),
@@ -329,12 +343,7 @@ export const useCharacterStore = create<CharacterStoreState>()(
         spendResource: (resourceId, amount = 1) =>
           set(
             (s) => ({
-              characters: updateActive(s, (c) => ({
-                ...c,
-                resources: c.resources.map((pool) =>
-                  pool.id === resourceId ? { ...pool, current: Math.max(0, pool.current - Math.max(1, amount)) } : pool,
-                ),
-              })),
+              characters: updateActive(s, (c) => adjustResourcePool(c, resourceId, -Math.max(1, amount))),
             }),
             false,
             'character/spendResource',
@@ -343,12 +352,7 @@ export const useCharacterStore = create<CharacterStoreState>()(
         restoreResource: (resourceId, amount = 1) =>
           set(
             (s) => ({
-              characters: updateActive(s, (c) => ({
-                ...c,
-                resources: c.resources.map((pool) =>
-                  pool.id === resourceId ? { ...pool, current: Math.min(pool.max, pool.current + Math.max(1, amount)) } : pool,
-                ),
-              })),
+              characters: updateActive(s, (c) => adjustResourcePool(c, resourceId, Math.max(1, amount))),
             }),
             false,
             'character/restoreResource',
@@ -356,28 +360,14 @@ export const useCharacterStore = create<CharacterStoreState>()(
 
         spendSpellSlot: (level) =>
           set(
-            (s) => ({
-              characters: updateActive(s, (c) => ({
-                ...c,
-                spellSlots: c.spellSlots.map((slot) =>
-                  slot.level === level ? { ...slot, current: Math.max(0, slot.current - 1) } : slot,
-                ),
-              })),
-            }),
+            (s) => ({ characters: updateActive(s, (c) => adjustSpellSlotLevel(c, level, -1)) }),
             false,
             'character/spendSpellSlot',
           ),
 
         restoreSpellSlot: (level) =>
           set(
-            (s) => ({
-              characters: updateActive(s, (c) => ({
-                ...c,
-                spellSlots: c.spellSlots.map((slot) =>
-                  slot.level === level ? { ...slot, current: Math.min(slot.max, slot.current + 1) } : slot,
-                ),
-              })),
-            }),
+            (s) => ({ characters: updateActive(s, (c) => adjustSpellSlotLevel(c, level, 1)) }),
             false,
             'character/restoreSpellSlot',
           ),
@@ -391,6 +381,8 @@ export const useCharacterStore = create<CharacterStoreState>()(
           characters: state.characters,
           activeCharacterId: state.activeCharacterId,
           pinnedActions: state.pinnedActions,
+          folders: state.folders,
+          characterFolders: state.characterFolders,
         }),
       },
     ),

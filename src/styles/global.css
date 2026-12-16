@@ -89,8 +89,15 @@ button {
   color: var(--text-muted);
 }
 
+.app-body {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
 .app-main {
   flex: 1;
+  min-width: 0;
   padding: 24px;
   max-width: 1200px;
   width: 100%;

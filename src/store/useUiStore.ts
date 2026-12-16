@@ -9,6 +9,7 @@ export type PlayModeTab = 'combat' | 'skills' | 'actions' | 'features' | 'notes'
 const UiPersistedSchema = z.object({
   activeView: z.enum(['play', 'build', 'homebrew', 'spells', 'inventory']),
   playTab: z.enum(['combat', 'skills', 'actions', 'features', 'notes']),
+  sidebarCollapsed: z.boolean().default(false),
 });
 
 function createUiStorage(): StateStorage {
@@ -52,11 +53,13 @@ function createUiStorage(): StateStorage {
 export interface UiStoreState {
   activeView: AppView;
   playTab: PlayModeTab;
+  sidebarCollapsed: boolean;
   inspectedTarget: StatTarget | null;
   pendingConcentrationDamage: number | null;
 
   setActiveView: (view: AppView) => void;
   setPlayTab: (tab: PlayModeTab) => void;
+  toggleSidebar: () => void;
   inspectStat: (target: StatTarget | null) => void;
   setPendingConcentrationDamage: (damage: number | null) => void;
   clearPendingConcentrationDamage: () => void;
@@ -68,11 +71,13 @@ export const useUiStore = create<UiStoreState>()(
       (set) => ({
         activeView: 'play',
         playTab: 'combat',
+        sidebarCollapsed: false,
         inspectedTarget: null,
         pendingConcentrationDamage: null,
 
         setActiveView: (activeView) => set({ activeView }, false, 'ui/setActiveView'),
         setPlayTab: (playTab) => set({ playTab }, false, 'ui/setPlayTab'),
+        toggleSidebar: () => set((s) => ({ sidebarCollapsed: !s.sidebarCollapsed }), false, 'ui/toggleSidebar'),
         inspectStat: (inspectedTarget) => set({ inspectedTarget }, false, 'ui/inspectStat'),
         setPendingConcentrationDamage: (pendingConcentrationDamage) =>
           set({ pendingConcentrationDamage }, false, 'ui/setPendingConcentrationDamage'),
@@ -85,6 +90,7 @@ export const useUiStore = create<UiStoreState>()(
         partialize: (state) => ({
           activeView: state.activeView,
           playTab: state.playTab,
+          sidebarCollapsed: state.sidebarCollapsed,
         }),
       },
     ),

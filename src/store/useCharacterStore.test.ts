@@ -51,6 +51,8 @@ describe('useCharacterStore', () => {
       characters: [],
       activeCharacterId: null,
       pinnedActions: {},
+      folders: [],
+      characterFolders: {},
       pendingConcentrationDamage: null,
       lastRestSummary: null,
     });
@@ -121,5 +123,53 @@ describe('useCharacterStore', () => {
     useCharacterStore.getState().restoreSpellSlot(1);
     expect(useCharacterStore.getState().characters[0].resources[0].current).toBe(1);
     expect(useCharacterStore.getState().characters[0].spellSlots[0].current).toBe(1);
+  });
+
+  it('creates, renames, toggles, and deletes folders while keeping character assignments consistent', () => {
+    const store = useCharacterStore.getState();
+    store.upsertCharacter(makeTestCharacter({ id: 'char-1', name: 'Lyra' }));
+    store.upsertCharacter(makeTestCharacter({ id: 'char-2', name: 'Bram' }));
+
+    const folderId = store.createFolder('Campaign A');
+    expect(folderId).toBeTruthy();
+    expect(useCharacterStore.getState().folders).toHaveLength(1);
+    expect(useCharacterStore.getState().folders[0].name).toBe('Campaign A');
+    expect(useCharacterStore.getState().folders[0].collapsed).toBe(false);
+
+    store.renameFolder(folderId!, 'Curse of Strahd');
+    expect(useCharacterStore.getState().folders[0].name).toBe('Curse of Strahd');
+
+    store.toggleFolderCollapsed(folderId!);
+    expect(useCharacterStore.getState().folders[0].collapsed).toBe(true);
+
+    store.moveCharacterToFolder('char-1', folderId!);
+    store.moveCharacterToFolder('char-2', folderId!);
+    expect(useCharacterStore.getState().characterFolders).toEqual({
+      'char-1': folderId,
+      'char-2': folderId,
+    });
+
+    // Deleting a character cleans up its folder assignment
+    store.deleteCharacter('char-2');
+    expect(useCharacterStore.getState().characterFolders).toEqual({
+      'char-1': folderId,
+    });
+
+    // Deleting a folder unassigns remaining characters to root
+    store.deleteFolder(folderId!);
+    expect(useCharacterStore.getState().folders).toHaveLength(0);
+    expect(useCharacterStore.getState().characterFolders).toEqual({});
+  });
+
+  it('moves a character back to root when folderId is null', () => {
+    const store = useCharacterStore.getState();
+    store.upsertCharacter(makeTestCharacter({ id: 'char-1' }));
+    const folderId = store.createFolder('One-Shots')!;
+
+    store.moveCharacterToFolder('char-1', folderId);
+    expect(useCharacterStore.getState().characterFolders['char-1']).toBe(folderId);
+
+    store.moveCharacterToFolder('char-1', null);
+    expect(useCharacterStore.getState().characterFolders['char-1']).toBeUndefined();
   });
 });
