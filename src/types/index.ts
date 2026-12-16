@@ -35,5 +35,7 @@ export type {
 export type {
   Adapter2014Report,
   HomebrewEntry,
+  HomebrewEntryKind,
   HomebrewPack,
+  ResourceTemplate,
 } from '@/types/homebrew';

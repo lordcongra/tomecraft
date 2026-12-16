@@ -82,13 +82,16 @@ export const ModifierSchema = z.object({
   notes: z.string().optional(),
 });
 
-const ResourcePoolSchema = z.object({
+const ResourceTemplateSchema = z.object({
   id: z.string().min(1),
   name: z.string().min(1),
-  current: z.number().int().min(0),
   max: z.number().int().min(0),
   resetOn: z.enum(['short-rest', 'long-rest', 'dawn', 'initiative', 'manual']),
   sourceLabel: z.string().optional(),
+});
+
+const ResourcePoolSchema = ResourceTemplateSchema.extend({
+  current: z.number().int().min(0),
 });
 
 const SpellSlotPoolSchema = z.object({
@@ -252,6 +255,7 @@ export const HomebrewPackSchema: z.ZodType<HomebrewPack> = z.object({
         id: z.string().min(1),
         kind: z.literal('feat'),
         name: z.string().min(1),
+        category: FeatCategorySchema.optional(),
         description: z.string(),
         modifiers: z.array(ModifierSchema),
       }),
@@ -266,6 +270,50 @@ export const HomebrewPackSchema: z.ZodType<HomebrewPack> = z.object({
         kind: z.literal('spell'),
         name: z.string().min(1),
         spell: SpellSchema,
+      }),
+      z.object({
+        id: z.string().min(1),
+        kind: z.literal('species'),
+        name: z.string().min(1),
+        speed: z.number().int().min(0),
+        size: z.enum(['Small', 'Medium', 'Small or Medium']),
+        darkvision: z.number().int().min(0).optional(),
+        traits: z.array(z.string()),
+        description: z.string().optional(),
+        modifiers: z.array(ModifierSchema),
+      }),
+      z.object({
+        id: z.string().min(1),
+        kind: z.literal('background'),
+        name: z.string().min(1),
+        abilityOptions: z.array(AbilityKeySchema),
+        originFeatId: z.string().optional(),
+        originFeatName: z.string(),
+        skillProficiencies: z.array(z.string()),
+        toolProficiency: z.string().optional(),
+        description: z.string().optional(),
+        modifiers: z.array(ModifierSchema),
+      }),
+      z.object({
+        id: z.string().min(1),
+        kind: z.literal('class'),
+        name: z.string().min(1),
+        hitDie: z.union([z.literal(6), z.literal(8), z.literal(10), z.literal(12)]),
+        savingThrows: z.tuple([AbilityKeySchema, AbilityKeySchema]),
+        primaryAbilities: z.array(AbilityKeySchema),
+        spellcastingAbility: AbilityKeySchema.optional(),
+        weaponMasteryCount: z.number().int().min(0).optional(),
+        resourceTemplates: z.array(ResourceTemplateSchema),
+        description: z.string().optional(),
+      }),
+      z.object({
+        id: z.string().min(1),
+        kind: z.literal('subclass'),
+        name: z.string().min(1),
+        parentClassId: z.string().min(1),
+        description: z.string(),
+        modifiers: z.array(ModifierSchema),
+        resourceTemplates: z.array(ResourceTemplateSchema).optional(),
       }),
     ]),
   ),
@@ -309,4 +357,30 @@ export function deserializeHomebrewPack(json: string): ParseResult<HomebrewPack>
   } catch (err) {
     return { ok: false, error: err instanceof Error ? err.message : 'Invalid JSON' };
   }
+}
+
+/**
+ * Merge an incoming HomebrewPack into an existing pack by entry ID.
+ * Existing entries not present in incoming are preserved; matching IDs are replaced.
+ */
+export function mergeHomebrewPacks(existing: HomebrewPack, incoming: HomebrewPack): HomebrewPack {
+  const incomingById = new Map(incoming.entries.map((entry) => [entry.id, entry]));
+  const mergedEntries = existing.entries.map((entry) => incomingById.get(entry.id) ?? entry);
+  const existingIds = new Set(existing.entries.map((entry) => entry.id));
+
+  for (const entry of incoming.entries) {
+    if (!existingIds.has(entry.id)) {
+      mergedEntries.push(entry);
+    }
+  }
+
+  return {
+    ...existing,
+    name: incoming.name,
+    version: incoming.version,
+    author: incoming.author,
+    ruleset: incoming.ruleset,
+    entries: mergedEntries,
+    updatedAt: new Date().toISOString(),
+  };
 }

@@ -1,4 +1,12 @@
-import type { AbilityKey, ResourcePool } from '@/types';
+import type { AbilityKey, ResourcePool, ResourceTemplate } from '@/types';
+
+export interface SrdSubclassTemplate {
+  id: string;
+  name: string;
+  parentClassId: string;
+  description: string;
+  resourceTemplates?: ResourceTemplate[];
+}
 
 export interface SrdClassTemplate {
   id: string;
@@ -8,7 +16,8 @@ export interface SrdClassTemplate {
   savingThrowProficiencies: [AbilityKey, AbilityKey];
   spellcastingAbility?: AbilityKey;
   weaponMasteryCount?: number;
-  resourceTemplates: Omit<ResourcePool, 'current'>[];
+  resourceTemplates: ResourceTemplate[];
+  subclasses: SrdSubclassTemplate[];
 }
 
 export const SRD_CLASSES: readonly SrdClassTemplate[] = [
@@ -21,6 +30,12 @@ export const SRD_CLASSES: readonly SrdClassTemplate[] = [
     weaponMasteryCount: 2,
     resourceTemplates: [
       { id: 'rage', name: 'Rage', max: 2, resetOn: 'long-rest', sourceLabel: 'Barbarian' },
+    ],
+    subclasses: [
+      { id: 'berserker', name: 'Path of the Berserker', parentClassId: 'barbarian', description: 'Channel untamed fury into Frenzy and Mindless Rage.' },
+      { id: 'wild-heart', name: 'Path of the Wild Heart', parentClassId: 'barbarian', description: 'Attune to primal beasts for Rage of the Wilds.' },
+      { id: 'world-tree', name: 'Path of the World Tree', parentClassId: 'barbarian', description: 'Draw vitality and teleportation from Yggdrasil.' },
+      { id: 'zealot', name: 'Path of the Zealot', parentClassId: 'barbarian', description: 'Strike with Divine Fury and defy death itself.' },
     ],
   },
   {
@@ -39,6 +54,12 @@ export const SRD_CLASSES: readonly SrdClassTemplate[] = [
         sourceLabel: 'Bard',
       },
     ],
+    subclasses: [
+      { id: 'dance', name: 'College of Dance', parentClassId: 'bard', description: 'Weave Dazzling Footwork and Unarmed Strikes into performance.' },
+      { id: 'glamour', name: 'College of Glamour', parentClassId: 'bard', description: 'Beguile allies and foes with Feywild Mantle of Inspiration.' },
+      { id: 'lore', name: 'College of Lore', parentClassId: 'bard', description: 'Master Cutting Words and additional Magical Secrets.' },
+      { id: 'valor', name: 'College of Valor', parentClassId: 'bard', description: 'Blend martial prowess and Combat Inspiration on the front line.' },
+    ],
   },
   {
     id: 'cleric',
@@ -56,6 +77,12 @@ export const SRD_CLASSES: readonly SrdClassTemplate[] = [
         sourceLabel: 'Cleric',
       },
     ],
+    subclasses: [
+      { id: 'life', name: 'Life Domain', parentClassId: 'cleric', description: 'Empower healing spells with Disciple of Life.' },
+      { id: 'light', name: 'Light Domain', parentClassId: 'cleric', description: 'Wield Warding Flare and radiant fire against darkness.' },
+      { id: 'trickery', name: 'Trickery Domain', parentClassId: 'cleric', description: 'Deceive foes with Invoke Duplicity and stealth.' },
+      { id: 'war', name: 'War Domain', parentClassId: 'cleric', description: 'Channel War Priest strikes and Guided Strike.' },
+    ],
   },
   {
     id: 'druid',
@@ -72,6 +99,12 @@ export const SRD_CLASSES: readonly SrdClassTemplate[] = [
         resetOn: 'short-rest',
         sourceLabel: 'Druid',
       },
+    ],
+    subclasses: [
+      { id: 'land', name: 'Circle of the Land', parentClassId: 'druid', description: 'Channel terrain-attuned Circle Spells and Land’s Aid.' },
+      { id: 'moon', name: 'Circle of the Moon', parentClassId: 'druid', description: 'Transform into powerful combat Circle Forms as a Bonus Action.' },
+      { id: 'sea', name: 'Circle of the Sea', parentClassId: 'druid', description: 'Command Wrath of the Sea and oceanic tempests.' },
+      { id: 'stars', name: 'Circle of the Stars', parentClassId: 'druid', description: 'Assume Starry Form (Archer, Chalice, Dragon) with Star Map.' },
     ],
   },
   {
@@ -97,6 +130,12 @@ export const SRD_CLASSES: readonly SrdClassTemplate[] = [
         sourceLabel: 'Fighter',
       },
     ],
+    subclasses: [
+      { id: 'battle-master', name: 'Battle Master', parentClassId: 'fighter', description: 'Execute tactical Combat Superiority Maneuvers.' },
+      { id: 'champion', name: 'Champion', parentClassId: 'fighter', description: 'Expand Critical Hit range and Remarkable Athlete prowess.' },
+      { id: 'eldritch-knight', name: 'Eldritch Knight', parentClassId: 'fighter', description: 'Fuse martial strikes with Wizard Abjuration and Evocation magic.' },
+      { id: 'psi-warrior', name: 'Psi Warrior', parentClassId: 'fighter', description: 'Channel Psionic Energy Dice into Protective Field and Telekinetic strikes.' },
+    ],
   },
   {
     id: 'monk',
@@ -112,6 +151,12 @@ export const SRD_CLASSES: readonly SrdClassTemplate[] = [
         resetOn: 'short-rest',
         sourceLabel: 'Monk',
       },
+    ],
+    subclasses: [
+      { id: 'mercy', name: 'Warrior of Mercy', parentClassId: 'monk', description: 'Balance Hand of Healing and Hand of Harm.' },
+      { id: 'shadow', name: 'Warrior of Shadow', parentClassId: 'monk', description: 'Manipulate Shadow Arts and teleport between shadows.' },
+      { id: 'elements', name: 'Warrior of the Elements', parentClassId: 'monk', description: 'Extend elemental reach and unleash Elemental Attunement.' },
+      { id: 'open-hand', name: 'Warrior of the Open Hand', parentClassId: 'monk', description: 'Master Open Hand Technique and Wholeness of Body.' },
     ],
   },
   {
@@ -138,6 +183,12 @@ export const SRD_CLASSES: readonly SrdClassTemplate[] = [
         sourceLabel: 'Paladin',
       },
     ],
+    subclasses: [
+      { id: 'devotion', name: 'Oath of Devotion', parentClassId: 'paladin', description: 'Imbue weapons with Sacred Weapon and Aura of Devotion.' },
+      { id: 'glory', name: 'Oath of Glory', parentClassId: 'paladin', description: 'Inspire allies with Inspiring Smite and Aura of Alacrity.' },
+      { id: 'ancients', name: 'Oath of the Ancients', parentClassId: 'paladin', description: 'Shield allies with Nature’s Wrath and Aura of Warding.' },
+      { id: 'vengeance', name: 'Oath of Vengeance', parentClassId: 'paladin', description: 'Pursue foes relentlessly with Vow of Enmity.' },
+    ],
   },
   {
     id: 'ranger',
@@ -156,6 +207,12 @@ export const SRD_CLASSES: readonly SrdClassTemplate[] = [
         sourceLabel: 'Ranger',
       },
     ],
+    subclasses: [
+      { id: 'beast-master', name: 'Beast Master', parentClassId: 'ranger', description: 'Fight alongside a loyal Primal Companion.' },
+      { id: 'fey-wanderer', name: 'Fey Wanderer', parentClassId: 'ranger', description: 'Channel Dreadful Strikes and Feywild charm.' },
+      { id: 'gloom-stalker', name: 'Gloom Stalker', parentClassId: 'ranger', description: 'Ambush from darkness with Dread Ambusher and Umbral Sight.' },
+      { id: 'hunter', name: 'Hunter', parentClassId: 'ranger', description: 'Adapt with Hunter’s Prey and Defensive Tactics.' },
+    ],
   },
   {
     id: 'rogue',
@@ -165,6 +222,12 @@ export const SRD_CLASSES: readonly SrdClassTemplate[] = [
     savingThrowProficiencies: ['dex', 'int'],
     weaponMasteryCount: 2,
     resourceTemplates: [],
+    subclasses: [
+      { id: 'arcane-trickster', name: 'Arcane Trickster', parentClassId: 'rogue', description: 'Combine Sneak Attack with Illusion and Enchantment spells.' },
+      { id: 'assassin', name: 'Assassin', parentClassId: 'rogue', description: 'Strike first with Assassinate and Envenom Weapons.' },
+      { id: 'soulknife', name: 'Soulknife', parentClassId: 'rogue', description: 'Manifest Psychic Blades and Psionic Energy Dice.' },
+      { id: 'thief', name: 'Thief', parentClassId: 'rogue', description: 'Master Fast Hands, Second-Story Work, and Use Magic Device.' },
+    ],
   },
   {
     id: 'sorcerer',
@@ -189,6 +252,12 @@ export const SRD_CLASSES: readonly SrdClassTemplate[] = [
         sourceLabel: 'Sorcerer',
       },
     ],
+    subclasses: [
+      { id: 'aberrant', name: 'Aberrant Sorcery', parentClassId: 'sorcerer', description: 'Wield Psionic Spells and Telepathic Speech.' },
+      { id: 'clockwork', name: 'Clockwork Sorcery', parentClassId: 'sorcerer', description: 'Enforce cosmic order with Restore Balance and Bastion of Law.' },
+      { id: 'draconic', name: 'Draconic Sorcery', parentClassId: 'sorcerer', description: 'Gain Draconic Resilience and Elemental Affinity.' },
+      { id: 'wild-magic', name: 'Wild Magic Sorcery', parentClassId: 'sorcerer', description: 'Bend luck with Tides of Chaos and Wild Magic Surges.' },
+    ],
   },
   {
     id: 'warlock',
@@ -205,6 +274,12 @@ export const SRD_CLASSES: readonly SrdClassTemplate[] = [
         resetOn: 'long-rest',
         sourceLabel: 'Warlock',
       },
+    ],
+    subclasses: [
+      { id: 'archfey', name: 'Archfey Patron', parentClassId: 'warlock', description: 'Teleport and charm foes with Steps of the Fey.' },
+      { id: 'celestial', name: 'Celestial Patron', parentClassId: 'warlock', description: 'Channel Healing Light and radiant Pact magic.' },
+      { id: 'fiend', name: 'Fiend Patron', parentClassId: 'warlock', description: 'Reap Dark One’s Blessing and fiendish resilience.' },
+      { id: 'great-old-one', name: 'Great Old One Patron', parentClassId: 'warlock', description: 'Project Awakened Mind and Psychic Spells.' },
     ],
   },
   {
@@ -223,11 +298,25 @@ export const SRD_CLASSES: readonly SrdClassTemplate[] = [
         sourceLabel: 'Wizard',
       },
     ],
+    subclasses: [
+      { id: 'abjurer', name: 'Abjurer', parentClassId: 'wizard', description: 'Protect allies with Arcane Ward and Abjuration Savant.' },
+      { id: 'diviner', name: 'Diviner', parentClassId: 'wizard', description: 'Foresee outcomes with Portent dice.' },
+      { id: 'evoker', name: 'Evoker', parentClassId: 'wizard', description: 'Shape explosive spells safely around allies with Sculpt Spells.' },
+      { id: 'illusionist', name: 'Illusionist', parentClassId: 'wizard', description: 'Weave Improved Illusions and Malleable Illusions.' },
+    ],
   },
 ];
 
 export const SRD_CLASS_MAP: Record<string, SrdClassTemplate> = Object.fromEntries(
   SRD_CLASSES.map((cls) => [cls.id, cls]),
+);
+
+export const SRD_SUBCLASSES: readonly SrdSubclassTemplate[] = SRD_CLASSES.flatMap(
+  (cls) => cls.subclasses,
+);
+
+export const SRD_SUBCLASS_MAP: Record<string, SrdSubclassTemplate> = Object.fromEntries(
+  SRD_SUBCLASSES.map((sub) => [`${sub.parentClassId}:${sub.id}`, sub]),
 );
 
 export function createClassResourcePools(classId: string): ResourcePool[] {

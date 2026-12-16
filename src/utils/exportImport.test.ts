@@ -3,6 +3,7 @@ import type { Character, HomebrewPack } from '@/types';
 import {
   deserializeCharacter,
   deserializeHomebrewPack,
+  mergeHomebrewPacks,
   serializeCharacter,
   serializeHomebrewPack,
 } from '@/utils/exportImport';
@@ -90,5 +91,54 @@ describe('exportImport', () => {
 
     const badPack = deserializeHomebrewPack(JSON.stringify({ ...samplePack, ruleset: 'invalid' }));
     expect(badPack.ok).toBe(false);
+  });
+
+  it('merges incoming HomebrewPack entries by ID while preserving existing entries', () => {
+    const incoming: HomebrewPack = {
+      ...samplePack,
+      version: '1.1.0',
+      entries: [
+        {
+          id: 'feat-1',
+          kind: 'feat',
+          name: 'Battle Caster v2',
+          description: '+2 AC while concentrating',
+          modifiers: [],
+        },
+        {
+          id: 'species-1',
+          kind: 'species',
+          name: 'Astral Elf',
+          speed: 30,
+          size: 'Medium',
+          traits: ['Starlight Step'],
+          modifiers: [],
+        },
+      ],
+    };
+
+    const merged = mergeHomebrewPacks(
+      {
+        ...samplePack,
+        entries: [
+          ...samplePack.entries,
+          {
+            id: 'sub-1',
+            kind: 'subclass',
+            name: 'Order of Scribes',
+            parentClassId: 'wizard',
+            description: 'Awakened Spellbook',
+            modifiers: [],
+          },
+        ],
+      },
+      incoming,
+    );
+
+    expect(merged.version).toBe('1.1.0');
+    expect(merged.entries).toHaveLength(3);
+    expect(merged.entries.find((e) => e.id === 'feat-1')?.name).toBe('Battle Caster v2');
+    expect(merged.entries.some((e) => e.id === 'sub-1')).toBe(true);
+    expect(merged.entries.some((e) => e.id === 'species-1')).toBe(true);
   });
 });

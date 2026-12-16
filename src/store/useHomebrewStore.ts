@@ -1,54 +1,21 @@
-import { z } from 'zod';
 import { create } from 'zustand';
-import { createJSONStorage, devtools, persist, type StateStorage } from 'zustand/middleware';
+import { createJSONStorage, devtools, persist } from 'zustand/middleware';
 import type { HomebrewEntry, HomebrewPack } from '@/types';
 import {
-  HomebrewPackSchema,
   deserializeHomebrewPack,
+  mergeHomebrewPacks,
   serializeHomebrewPack,
 } from '@/utils/exportImport';
+import { createHomebrewStorage } from '@/utils/homebrewStorage';
 
-const HomebrewPersistedSchema = z.object({
-  packs: z.array(HomebrewPackSchema),
-  activePackId: z.string().nullable(),
-});
+export type PackImportMode = 'overwrite' | 'merge' | 'clone';
 
-function createHomebrewStorage(): StateStorage {
-  return {
-    getItem: (name: string): string | null => {
-      try {
-        if (typeof localStorage === 'undefined') return null;
-        const raw = localStorage.getItem(name);
-        if (!raw) return null;
-        const parsed = JSON.parse(raw) as { state?: unknown; version?: number };
-        const validated = HomebrewPersistedSchema.safeParse(parsed?.state);
-        if (!validated.success) {
-          console.error('[Store] Invalid persisted homebrew state:', validated.error.issues);
-          return null;
-        }
-        return JSON.stringify({ state: validated.data, version: parsed?.version ?? 0 });
-      } catch (err) {
-        console.error('[Store] Failed to read homebrew store:', err);
-        return null;
-      }
-    },
-    setItem: (name: string, value: string): void => {
-      try {
-        if (typeof localStorage === 'undefined') return;
-        localStorage.setItem(name, value);
-      } catch (err) {
-        console.error('[Store] Failed to write homebrew store:', err);
-      }
-    },
-    removeItem: (name: string): void => {
-      try {
-        if (typeof localStorage === 'undefined') return;
-        localStorage.removeItem(name);
-      } catch (err) {
-        console.error('[Store] Failed to remove homebrew store:', err);
-      }
-    },
-  };
+function generateCloneId(baseId: string): string {
+  const suffix =
+    typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+      ? crypto.randomUUID().slice(0, 8)
+      : Date.now().toString(36);
+  return `${baseId}-clone-${suffix}`;
 }
 
 export interface HomebrewStoreState {
@@ -61,6 +28,10 @@ export interface HomebrewStoreState {
   addEntry: (packId: string, entry: HomebrewEntry) => void;
   removeEntry: (packId: string, entryId: string) => void;
   importPackJson: (json: string) => { ok: true; id: string } | { ok: false; error: string };
+  importPackWithMode: (
+    json: string,
+    mode: PackImportMode,
+  ) => { ok: true; id: string } | { ok: false; error: string };
   exportPackJson: (packId: string) => string | null;
 }
 
@@ -135,14 +106,40 @@ export const useHomebrewStore = create<HomebrewStoreState>()(
             'homebrew/removeEntry',
           ),
 
-        importPackJson: (json) => {
+        importPackJson: (json) => get().importPackWithMode(json, 'overwrite'),
+
+        importPackWithMode: (json, mode) => {
           const parsed = deserializeHomebrewPack(json);
           if (!parsed.ok) {
             return { ok: false, error: parsed.error };
           }
-          get().upsertPack(parsed.data);
-          set({ activePackId: parsed.data.id }, false, 'homebrew/importPackJson');
-          return { ok: true, id: parsed.data.id };
+          const incoming = parsed.data;
+          const existing = get().packs.find((p) => p.id === incoming.id);
+
+          if (mode === 'clone') {
+            const now = new Date().toISOString();
+            const cloned: HomebrewPack = {
+              ...incoming,
+              id: generateCloneId(incoming.id),
+              name: existing ? `${incoming.name} (Copy)` : incoming.name,
+              createdAt: now,
+              updatedAt: now,
+            };
+            get().upsertPack(cloned);
+            set({ activePackId: cloned.id }, false, 'homebrew/importPackWithMode');
+            return { ok: true, id: cloned.id };
+          }
+
+          if (mode === 'merge' && existing) {
+            const merged = mergeHomebrewPacks(existing, incoming);
+            get().upsertPack(merged);
+            set({ activePackId: merged.id }, false, 'homebrew/importPackWithMode');
+            return { ok: true, id: merged.id };
+          }
+
+          get().upsertPack(incoming);
+          set({ activePackId: incoming.id }, false, 'homebrew/importPackWithMode');
+          return { ok: true, id: incoming.id };
         },
 
         exportPackJson: (packId) => {
