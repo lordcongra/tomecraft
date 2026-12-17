@@ -3,6 +3,7 @@ import { SlidersHorizontal } from 'lucide-react';
 import { Badge, Button, DetailsDisclosure } from '@/components/ui';
 import { SRD_WEAPON_MASTERIES } from '@/data';
 import { splitCatalogBySource } from '@/features/build/buildUtils';
+import { SpeciesTraitList } from '@/features/build/SpeciesTraitList';
 import {
   ALL_SKILL_SLUGS,
   formatSkillLabel,
@@ -99,6 +100,12 @@ export function WizardSpeciesStep(props: {
             {props.matchedSpecies.traits.map((t) => <Badge key={t} tone="neutral">{t}</Badge>)}
           </div>
           <p className="tc-build__detail-text">{props.matchedSpecies.description}</p>
+          <SpeciesTraitList
+            character={props.character}
+            species={props.matchedSpecies}
+            onUpdateCharacter={props.onUpdateCharacter}
+            onConfigureGrant={props.onConfigureGrant}
+          />
         </div>
       )}
       <WizardGrantButtons grants={props.speciesGrants} pendingKeySet={props.pendingKeySet} onConfigureGrant={props.onConfigureGrant} />
